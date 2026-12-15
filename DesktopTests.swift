@@ -138,6 +138,24 @@ struct DesktopTests {
         let file = try b.folder(create: false)!.appendingPathComponent(name + ".json")
         let record = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String:Any]
         precondition(record["permissionMode"] == nil && record["remoteMcpServersConfig"] == nil)
+        let cli = UUID(uuidString: record["cliSessionId"] as! String)!
+        let cwd = URL(fileURLWithPath: "/test")
+        let route = URL(string: "https://claude.ai/epitaxy/" + name)
+        precondition(ClaudeNavigation.localSessionID(at: route) == name)
+        precondition(ClaudeNavigation.localSessionID(at: URL(string: "https://claude.ai/epitaxy/" + cli.uuidString)) == nil)
+        precondition(ClaudeNavigation.localSessionID(at: URL(string: "https://claude.ai/chat/" + name)) == nil)
+        precondition(ClaudeNavigation.localSessionID(at: URL(string: "https://example.org/epitaxy/" + name)) == nil)
+        precondition(b.containsOpenSession(localID: name, cliID: cli, workspace: cwd))
+        let continuationID = try b.continuationID(cliID: cli, workspace: cwd)
+        let wrongWorkspace = try b.continuationID(cliID: cli, workspace: projects)
+        precondition(continuationID == name && wrongWorkspace == nil)
+        let historicalWorktree = try b.continuationID(cliID: cli, workspace: cwd.appendingPathComponent(".claude/worktrees/previous"))
+        let unrelatedWorktree = try b.continuationID(cliID: cli, workspace: projects.appendingPathComponent(".claude/worktrees/previous"))
+        precondition(historicalWorktree == name && unrelatedWorktree == nil)
+        precondition(!b.containsOpenSession(localID: name, cliID: UUID(), workspace: cwd))
+        precondition(!b.containsOpenSession(localID: name, cliID: cli, workspace: projects))
+        let wrongAccount = ClaudeWorkspace.Index(desktop: b.desktop, scope: a.scope)
+        precondition(!wrongAccount.containsOpenSession(localID: name, cliID: cli, workspace: cwd))
         let repeated = try workspace.seed(b, from: [a])
         precondition(repeated == 0)
         _ = try add(b, in: local)
@@ -156,6 +174,41 @@ struct DesktopTests {
             let count = try preview.seed(index("preview"), from: [source])
             print("Local Claude Code entries staged in disposable index:", count)
         }
+    }
+
+    static func verifyUsageMonitor(_ root: URL) throws {
+        var monitor = ClaudeUsageMonitor()
+        let folder = root.appendingPathComponent("monitor")
+        let history = folder.appendingPathComponent("plan-usage-history.json")
+        precondition(monitor.changedFolders([folder]) == [folder])
+        precondition(monitor.changedFolders([folder]).isEmpty)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let config = folder.appendingPathComponent("config.json")
+        try Data(#"{"lastActiveOrgUuid":"A","lastKnownAccountUuid":"X"}"#.utf8).write(to: config)
+        precondition(monitor.changedFolders([folder]) == [folder])
+        func write(_ start: Int) throws -> Usage {
+            let json = #"{"samples":[{"org":"A","t":3100000,"u":{"fh":15,"sd":8}},{"org":"B","t":3200000,"u":{"fh":99}},{"org":"A","t":3000000,"u":{"fh":12,"sd":7}},{"org":"A","t":\#(start),"u":{"fh":0,"sd":0}}]}"#
+            try Data(json.utf8).write(to: history, options: .atomic)
+            precondition(monitor.changedFolders([folder]) == [folder])
+            precondition(monitor.changedFolders([folder]).isEmpty)
+            return Usage.claude(at: folder)
+        }
+        let sparse = try write(1000000)
+        precondition(sparse.short?.estimatedReset == nil && sparse.weekly?.estimatedReset == nil)
+        var live = try write(2400000)
+        precondition(live.short?.used == 15 && live.weekly?.used == 8)
+        precondition(live.short?.estimatedReset == Date(timeIntervalSince1970: 2700 + 18000))
+        precondition(live.weekly?.estimatedReset == Date(timeIntervalSince1970: 2700 + 604800))
+        let verified = Date(timeIntervalSince1970: 5000)
+        ClaudeReading(short: Limit(10, reset: verified), sampled: Date(timeIntervalSince1970: 3050)).apply(to: &live)
+        precondition(live.short?.reset == verified && live.short?.estimatedReset == nil && live.short?.used == 15)
+        try Data(#"{"lastActiveOrgUuid":"B","lastKnownAccountUuid":"Y"}"#.utf8).write(to: config, options: .atomic)
+        precondition(monitor.changedFolders([folder]) == [folder])
+        let other = Usage.claude(at: folder)
+        precondition(other.short?.used == 99 && other.short?.estimatedReset == nil && other.weekly == nil)
+        precondition(monitor.changedFolders([]).isEmpty)
+        precondition(monitor.changedFolders([folder]) == [folder])
+        print("Claude background file monitoring, reset estimates and scope isolation passed")
     }
 
     static func main() {
@@ -253,6 +306,8 @@ struct DesktopTests {
         free.apply(to: &freeUsage)
         precondition(freeUsage.email == "free@example.org" && freeUsage.displayName == "Example")
         precondition(freeUsage.short == nil && freeUsage.weekly == nil && freeUsage.freeStatus?.state == .limited)
+        precondition(freeUsage.isFreePlan && Usage(plan: "free").isFreePlan)
+        precondition(!Usage(plan: "pro").isFreePlan && !Usage().isFreePlan)
         print("Claude Free identity, status, notice and quota isolation passed")
         let identity = ClaudeReading(email: "test@example.org")
         var partial = identity
@@ -263,14 +318,21 @@ struct DesktopTests {
         var newer = Usage(short: Limit(24), weekly: Limit(1), sampled: reset.addingTimeInterval(1))
         reading?.apply(to: &newer)
         precondition(newer.short?.used == 24 && newer.short?.inactive == false && newer.weekly?.reset == nil)
+        precondition(newer.weekly?.estimatedReset == reset.addingTimeInterval(604800))
+        try! verifyUsageMonitor(root)
         try! verifyWorkspace(root)
         try! verifyClaudeWorkspace(root)
         let denied = ClaudeSync(trusted: { false })
         let account = DesktopAccount(client: .claude, profile: nil)
+        precondition(!ClaudeSync.Mode.observe.allowsSettings && !ClaudeSync.Mode.signIn.allowsSettings)
+        precondition(ClaudeSync.Mode.openAndSync.allowsSettings)
+        var silentUpdates = 0
+        denied.start(account) { silentUpdates += 1 }
+        precondition(silentUpdates == 1 && denied.message.isEmpty && !denied.needsPermission && !denied.running)
         var updates = 0
-        denied.start(account) { updates += 1 }
+        denied.start(account, mode: .openAndSync) { updates += 1 }
         precondition(denied.needsPermission && !denied.running && updates == 1)
-        denied.start(account) { updates += 1 }
+        denied.start(account, mode: .openAndSync) { updates += 1 }
         precondition(denied.needsPermission && updates == 2)
         denied.cancel()
         precondition(!denied.needsPermission && denied.message.isEmpty)
@@ -428,19 +490,37 @@ struct DesktopTests {
 
         try writeCodex(codexID, workspace: workspace, store: "sessions/2026/01/01")
         try writeCodex(otherID, workspace: sameName, store: "archived_sessions")
+        for fields: [String:Any] in [["source":["subagent":["thread_spawn":[:]]]],
+                                    ["thread_source":"guardian_review"], ["thread_source":"subagent"]] {
+            let id = UUID()
+            let metadata: [String:Any] = ["id":id.uuidString, "cwd":workspace.path]
+            try write([["type":"session_meta", "payload":metadata.merging(fields) { _, rhs in rhs }]],
+                      to: codex.directory.appendingPathComponent("sessions/rollout-" + id.uuidString + ".jsonl"))
+        }
         try write([["id":codexID.uuidString, "thread_name":"Fix authentication"]], to: codex.directory.appendingPathComponent("session_index.jsonl"))
         try fm.createDirectory(at: linked.directory, withIntermediateDirectories: true)
         try fm.createSymbolicLink(at: linked.directory.appendingPathComponent("sessions"),
                                   withDestinationURL: codex.directory.appendingPathComponent("sessions"))
-        try write([["type":"user", "sessionId":claudeID.uuidString, "cwd":alias.path,
+        try write([["type":"derived-from", "sessionId":claudeID.uuidString, "sessions":[["via":"fork"]]],
+                   ["type":"user", "sessionId":claudeID.uuidString, "cwd":alias.path,
+                    "message":["content":"<system-reminder>Worktree setup</system-reminder>"]],
+                   ["type":"user", "sessionId":claudeID.uuidString, "cwd":alias.path,
                     "message":["content":[["type":"text", "text":"Review migrations"]]]]],
                   to: claude.directory.appendingPathComponent("projects/encoded/" + claudeID.uuidString + ".jsonl"))
+        let workerID = UUID().uuidString
+        try write([["type":"derived-from", "sessionId":workerID, "sessions":[["via":"subprocess"]]],
+                   ["type":"user", "sessionId":workerID, "cwd":alias.path]],
+                  to: claude.directory.appendingPathComponent("projects/encoded/" + workerID + ".jsonl"))
         let homes = [codex, linked, claude]
         let result = SessionDiscovery.scan(homes: homes, includeTitles: true)
         precondition(result.unreadableStores == 0 && result.sessions.count == 3)
         let tasks = result.sessions.filter { $0.workspace.path == workspace.path }
         precondition(Set(tasks.map(\.uuid)) == [codexID, claudeID])
         precondition(Set(tasks.compactMap(\.title)) == ["Fix authentication", "Review migrations"])
+        let worktree = workspace.appendingPathComponent(".claude/worktrees/example")
+        let worktreeSession = LocalSession(uuid: claudeID, home: claude, file: alias, workspace: worktree,
+                                           title: nil, updated: Date(), ambiguous: false)
+        precondition(worktreeSession.project.path == workspace.path && worktreeSession.workspace == worktree)
         precondition(result.sessions.first { $0.uuid == otherID }?.workspace.path == sameName.path)
         let hidden = SessionDiscovery.scan(homes: homes, includeTitles: false)
         precondition(hidden.sessions.allSatisfy { $0.title == nil })
@@ -456,6 +536,15 @@ struct DesktopTests {
         launch.waitUntilExit()
         precondition(launch.terminationStatus == 0)
         precondition(String(decoding: output, as: UTF8.self) == "--resume " + claudeID.uuidString.lowercased() + "\n")
+        let standard = LocalSession(uuid: claudeID,
+                                    home: SessionHome(client: .claude, directory: SessionHome.standard(for: .claude), label: "Default"),
+                                    file: alias, workspace: workspace, title: nil, updated: Date(), ambiguous: false)
+        precondition(standard.resumeScript(executable: URL(fileURLWithPath: "/bin/echo")).contains("\nunset CLAUDE_CONFIG_DIR\n"))
+        let standardCodex = LocalSession(uuid: codexID,
+                                         home: SessionHome(client: .codex, directory: SessionHome.standard(for: .codex), label: "Default"),
+                                         file: alias, workspace: workspace, title: nil, updated: Date(), ambiguous: false)
+        precondition(standardCodex.codexDesktopLink?.absoluteString == "codex://threads/" + codexID.uuidString.lowercased())
+        precondition(standard.codexDesktopLink == nil && result.sessions.allSatisfy { $0.codexDesktopLink == nil })
 
         try writeCodex(codexID, workspace: sameName, store: "sessions/duplicate")
         let duplicates = SessionDiscovery.scan(homes: homes, includeTitles: false).sessions.filter { $0.uuid == codexID }

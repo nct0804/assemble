@@ -4,6 +4,8 @@ struct Limit: Codable {
     let used: Int
     let reset: Date?
 
+    // A display hint only. Estimates never expire a reading or trigger reminders.
+    var estimatedReset: Date?
     let inactive: Bool
 
     init?(_ percent: Int?, reset: Date? = nil, inactive: Bool = false) {
@@ -11,6 +13,33 @@ struct Limit: Codable {
         guard let percent, (0...100).contains(percent) else { return nil }
         used = percent
         self.reset = reset
+    }
+}
+
+// Poll file metadata so atomic replacements, missing folders and new profiles
+// work without keeping file descriptors open. Never touch Claude's UI here.
+struct ClaudeUsageMonitor {
+    private struct Stamp: Equatable {
+        let modified: Date?
+        let inode: UInt64?
+        let size: UInt64?
+
+        init(_ file: URL) {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
+            modified = attributes?[.modificationDate] as? Date
+            inode = attributes?[.systemFileNumber] as? UInt64
+            size = attributes?[.size] as? UInt64
+        }
+    }
+
+    private var stamps: [URL: [Stamp]] = [:]
+
+    mutating func changedFolders(_ folders: [URL]) -> [URL] {
+        stamps = stamps.filter { folders.contains($0.key) }
+        return folders.filter { folder in
+            let current = ["config.json", "plan-usage-history.json"].map { Stamp(folder.appendingPathComponent($0)) }
+            return stamps.updateValue(current, forKey: folder) != current
+        }
     }
 }
 
@@ -25,6 +54,8 @@ struct Usage {
     var scope: String?
     var signedOut = false
     var codexIdentity: CodexIdentity?
+
+    var isFreePlan: Bool { plan?.lowercased() == "free" }
 
     mutating func updateCodex(_ limits: [String:Any]) {
         for key in ["primary", "secondary"] {
@@ -57,12 +88,34 @@ struct Usage {
         guard let config = try? decoder.decode(Config.self, from: Data(contentsOf: folder.appendingPathComponent("config.json")))
         else { return Usage() }
         var result = Usage(scope: config.lastKnownAccountUuid + "." + config.lastActiveOrgUuid)
-        guard let history = try? decoder.decode(History.self, from: Data(contentsOf: folder.appendingPathComponent("plan-usage-history.json"))),
-              let sample = history.samples.last(where: { $0.org == config.lastActiveOrgUuid })
+        guard let history = try? decoder.decode(History.self, from: Data(contentsOf: folder.appendingPathComponent("plan-usage-history.json")))
         else { return result }
+        let samples = history.samples.filter { $0.org == config.lastActiveOrgUuid && $0.t > 0 }
+            .sorted { $0.t < $1.t }
+        guard let sample = samples.last else { return result }
         result.sampled = Date(timeIntervalSince1970: sample.t / 1000)
-        result.short = Limit(sample.u["fh"])
-        result.weekly = Limit(sample.u["sd"])
+
+        func window(_ key: String, duration: TimeInterval) -> Limit? {
+            guard var limit = Limit(sample.u[key]), limit.used > 0 else { return Limit(sample.u[key]) }
+            // Only infer a start from a tightly bracketed transition. Long gaps
+            // and decreases can conceal a reset or several different windows.
+            var next = sample
+            for previous in samples.dropLast().reversed() {
+                let gap = (next.t - previous.t) / 1000
+                guard gap > 0, gap <= 30 * 60, let earlier = Limit(previous.u[key]),
+                      let later = next.u[key], earlier.used <= later else { break }
+                if earlier.used == 0 {
+                    let start = Date(timeIntervalSince1970: previous.t / 1000 + gap / 2)
+                    let estimate = start.addingTimeInterval(duration)
+                    if estimate.timeIntervalSince1970 > sample.t / 1000 { limit.estimatedReset = estimate }
+                    break
+                }
+                next = previous
+            }
+            return limit
+        }
+        result.short = window("fh", duration: UsageWindow.short.duration)
+        result.weekly = window("sd", duration: UsageWindow.weekly.duration)
         return result
     }
 
@@ -90,7 +143,7 @@ enum UsageWindow: String, CaseIterable {
 
     var title: String { self == .short ? "Five-hour" : "Weekly" }
     var abbreviation: String { self == .short ? "5h" : "7d" }
-    private var duration: TimeInterval { self == .short ? 5 * 3600 : 7 * 86400 }
+    var duration: TimeInterval { self == .short ? 5 * 3600 : 7 * 86400 }
 
     func averageRemaining(in snapshots: [Usage], at now: Date) -> Double? {
         let readings = snapshots.compactMap { snapshot -> Int? in

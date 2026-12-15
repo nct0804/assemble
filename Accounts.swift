@@ -41,6 +41,11 @@ struct Meter: View {
                         Text("Resets \(reset, format: .dateTime.weekday(.abbreviated).hour().minute())")
                             .foregroundStyle(.secondary)
                     }
+                } else if !expired, let estimate = limit?.estimatedReset, estimate > now {
+                    if showClock {
+                        Text("Est. \(estimate, format: .dateTime.weekday(.abbreviated).hour().minute())")
+                            .foregroundStyle(.secondary)
+                    }
                 } else if limit?.inactive == true {
                     Text("Starts on first message").foregroundStyle(.secondary)
                 } else {
@@ -96,13 +101,13 @@ struct AccountsView: View {
         owner.accounts(for: client)
     }
 
-    private func tabTitle(_ provider: Client) -> String {
+    private func allowanceSummary(_ provider: Client) -> String {
         let readings = UsageWindow.allCases.map { window in
             let percent = owner.averageRemaining(for: provider, window: window, at: now)
                 .map { "\(Int($0.rounded()))%" } ?? "—"
             return "\(window.abbreviation) \(percent)"
         }
-        return "\(provider.title) · " + readings.joined(separator: " / ")
+        return readings.joined(separator: "  ·  ")
     }
 
     private func refreshDesktop() {
@@ -191,7 +196,7 @@ struct AccountsView: View {
                         ProgressView().controlSize(.small)
                     }
                 }
-                if account.client == .claude && data.plan == "Free" {
+                if data.isFreePlan {
                     HStack(spacing: 6) {
                         Text("Free").fontWeight(.semibold)
                         if let status = data.freeStatus {
@@ -200,7 +205,8 @@ struct AccountsView: View {
                             Text(status.checked, format: .dateTime.hour().minute()).foregroundStyle(.secondary)
                         }
                     }.font(.caption)
-                } else {
+                }
+                if !data.isFreePlan || (account.client == .codex && (data.short != nil || data.weekly != nil)) {
                     Meter(title: "5 hours", limit: data.short, now: now)
                     Meter(title: "Weekly", limit: data.weekly, now: now)
                 }
@@ -231,14 +237,12 @@ struct AccountsView: View {
         }
     }
 
-    @State private var plannedClient: String?
-
-    private var dashboard: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mint).accessibilityHidden(true)
-                Text("Switchin’").font(.system(size: 19, weight: .bold, design: .rounded))
-                Spacer()
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mint).accessibilityHidden(true)
+            Text("Switchin’").font(.system(size: 19, weight: .bold, design: .rounded))
+            Spacer()
+            if section == .accounts {
                 Button { refreshDesktop() } label: {
                     if owner.refreshingUsage {
                         ProgressView().controlSize(.small).frame(width: 24, height: 24)
@@ -247,35 +251,38 @@ struct AccountsView: View {
                     }
                 }.help("Refresh usage")
                     .disabled((client == .claude && sync.running) || owner.refreshingUsage).accessibilityLabel("Refresh")
-                Button { section = .settings } label: { Image(systemName: "gearshape").frame(width: 24, height: 24) }.help("Settings").accessibilityLabel("Settings")
-            }.buttonStyle(.plain)
-            Picker("Desktop client", selection: Binding(
-                get: { plannedClient ?? client.rawValue },
-                set: { selected in
-                    if let provider = Client(rawValue: selected) {
-                        plannedClient = nil
-                        client = provider
-                    } else {
-                        plannedClient = selected
-                    }
-                }
-            )) {
+            }
+        }.buttonStyle(.plain)
+    }
+
+    private var dashboard: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
                 ForEach(Client.allCases, id: \.self) { provider in
-                    Text(tabTitle(provider)).tag(provider.rawValue)
+                    let isSelected = client == provider
+                    Button { client = provider } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(provider.title).font(.callout.weight(.semibold))
+                            Text(allowanceSummary(provider)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(isSelected ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.04),
+                                    in: RoundedRectangle(cornerRadius: 9))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9)
+                                .strokeBorder(isSelected ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.08))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(provider.title)
+                    .accessibilityValue(allowanceSummary(provider) + " average remaining")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .help("Average remaining allowance across accounts")
                 }
-                Text("Antigravity").tag("Antigravity")
-                Text("OpenCode").tag("OpenCode")
             }
-            .labelsHidden().pickerStyle(.segmented)
-            if let plannedClient {
-                VStack(spacing: 6) {
-                    Text(plannedClient).font(.headline)
-                    Text("Planned integration").foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, minHeight: 120)
-            } else {
-                accountList
-            }
+            accountList
         }
     }
 
@@ -387,6 +394,8 @@ struct AccountsView: View {
                 }
             }
             Divider()
+            LabeledContent("Planned integrations", value: "Antigravity, OpenCode")
+                .font(.caption).foregroundStyle(.secondary)
             Button("Quit Switchin’") { NSApp.terminate(nil) }
         }
     }
@@ -405,7 +414,7 @@ struct AccountsView: View {
         } catch { self.error = error.localizedDescription }
     }
 
-    private func startSync(_ account: DesktopAccount) {
+    private func startSync(_ account: DesktopAccount, mode: ClaudeSync.Mode = .observe) {
         sync.cancel()
         opening = account.id
         editing = nil
@@ -414,7 +423,7 @@ struct AccountsView: View {
             opening = nil
             switch result {
             case .success(let app):
-                owner.syncClaude(account, app: app)
+                owner.syncClaude(account, app: app, mode: mode)
             case .failure(let failure): owner.signInError = failure.localizedDescription
             }
         }
@@ -430,11 +439,11 @@ struct AccountsView: View {
             status(account)
             if let plan = owner.usage[account.id]?.plan { Text(plan.capitalized).foregroundStyle(.secondary) }
             if account.client == .claude {
-                Text("Switchin’ syncs when you open this account or refresh Claude.")
+                Text("Automatic refresh reads local usage and visible details without opening Claude Settings.")
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Accessibility lets Switchin’ briefly open Claude’s account menu and Usage settings. Keep the Chat sidebar visible. English labels are supported. Results stay on this Mac.")
+                Text("Open and sync uses Accessibility to open Claude’s account menu and Usage settings. Keep the Chat sidebar visible.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Open and sync") { startSync(account) }.buttonStyle(.borderedProminent).disabled(sync.running || owner.switchingClaude)
+                Button("Open and sync") { startSync(account, mode: .openAndSync) }.buttonStyle(.borderedProminent).disabled(sync.running || owner.switchingClaude)
             } else {
                 Text("Open Codex to manage this sign-in.").foregroundStyle(.secondary)
                 Text("Codex accounts share local projects and chats. Edits and deletions apply to all accounts.")
@@ -448,9 +457,11 @@ struct AccountsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            header
             Picker("Switchin’ navigation", selection: $section) {
                 ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
+                .frame(maxWidth: .infinity)
                 .onChange(of: section) { editing = nil; error = "" }
             if let editing, section == .settings {
                 HStack {
@@ -466,7 +477,9 @@ struct AccountsView: View {
             } else {
                 switch section {
                 case .accounts: dashboard
-                case .sessions: SessionsView(profiles: owner.profiles)
+                case .sessions:
+                    SessionsView(profiles: owner.profiles, claudeAccounts: owner.accounts(for: .claude),
+                                 openClaudeSession: owner.openClaudeSession)
                 case .settings: ScrollView { preferences }.frame(maxHeight: 470)
                 }
             }

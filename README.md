@@ -54,16 +54,17 @@ open .build/Switchin.app
 
 ## Continuing local sessions
 
-Open **Sessions** to see local Codex and Claude Code conversations from the default, configured and saved profile stores. Switchin’ scans when the tab opens and refreshes it while visible. Shared stores appear once. Sessions with the same workspace path appear under the same project, and each conversation keeps its own session ID.
+Open **Sessions** to see local Codex and Claude Code conversations from the default, configured and saved profile stores. Switchin’ scans when the tab opens and refreshes it while visible. Shared stores appear once. The list excludes Codex Guardian reviews and subagent runs, plus Claude Code subprocess sessions. Sessions with the same workspace path appear under the same project, and each conversation keeps its own session ID.
 
-**Continue** opens Terminal in the recorded workspace and resumes the exact session through the original provider’s CLI and configuration directory. The CLI uses its own sign-in. Switchin’ does not submit a prompt or move conversation history between accounts. Cloud-only sessions and Claude Chat conversations are outside local discovery.
+**Continue** opens the exact conversation in Codex Desktop for sessions in the shared Codex store when Desktop is installed. For Claude Code, Switchin’ focuses a window already displaying the conversation or opens a matching session from the Claude Desktop account’s local history. Sessions without a verified Desktop match open in Terminal in the recorded workspace with the CLI’s sign-in. Terminal also handles other Codex stores. Cloud-only sessions and Claude Chat conversations are outside local discovery.
 
 Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Switchin’ keeps the index in memory while Sessions is open. It leaves transcripts and provider-managed memory at their existing locations.
 
 ## Reading usage
 
 - **Codex** queries the app server bundled with the desktop client for account and rate-limit data.
-- **Claude** reads local usage history and automatically checks the signed-in desktop window when opening an account, on **Refresh**, and scheduled refreshes while the popover is visible. Allow Switchin’ in macOS **Privacy & Security → Accessibility** and retry if prompted. Switchin’ may briefly show Claude’s account menu and Usage settings. It uses English controls and works best in Chat with the sidebar visible.
+- **Claude** uses local usage history and cached readings. Startup, scheduled checks, account switches and **Refresh** can read visible information but never open menus or Settings. After a new sign-in, Switchin’ may briefly open the account menu to read the email. Only **Open and sync** can navigate to Claude’s Usage settings. While Switchin’ runs, a separate monitor checks each profile’s local file metadata about every 30 seconds, even with the popover closed and reminders off. It reads changes without Accessibility, network requests or launching Claude. Data only updates when Claude writes new samples.
+- **Reset times** use verified readings when available. “Est.” marks a projection from a zero-to-positive transition in closely spaced samples or a weekly drop after a verified reset. Estimates never trigger reminders or clear usage. If evidence is insufficient, the reset time stays unavailable.
 - **Claude Free** shows the last observed chat input status or a recognized English message-limit notice, with the time checked. An enabled input does not guarantee that Claude will accept the next message. The Free card is excluded from percentage averages. Switchin’ reads the email from the account menu and uses the sidebar display name if it is unavailable.
 - Refresh targets the active Claude account, then the selected account, then the first listed account. Other cards use local snapshots. To retry a specific account, choose **Settings → Claude accounts → your email → Open and sync**. Email and usage are saved separately on this Mac for each profile, account and organization. If the account button is unavailable, Switchin’ can try Claude’s own Settings menu and will indicate when it reused a saved email.
 - A dashed bar means the reading is missing or expired. Refreshing can still return a cached sample. In **Settings**, switch between used and remaining percentages, hide local reset times, mask emails or change the refresh interval.
@@ -82,7 +83,7 @@ If Switchin’ helps you stay on top of usage limits or get back to a coding ses
 
 ## Development
 
-The build uses `SWITCHIN_SIGN_IDENTITY` when set, or the only valid Apple Development identity when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Switchin’ checks silently for approval for five minutes after a blocked Claude sync. Click **Refresh** to retry later.
+The build uses `SWITCHIN_SIGN_IDENTITY` when set, or the only valid Apple Development identity when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Switchin’ checks silently for approval for five minutes after a blocked Claude sync. Use **Open and sync** to retry a full sync later.
 
 After building, run the offline checks for usage parsing, reset times and profile configuration.
 

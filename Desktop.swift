@@ -193,6 +193,42 @@ struct ClaudeWorkspace {
         let desktop: URL
         let scope: String
 
+        func sessionTitles() -> [(id: UUID, workspace: String, title: String)] {
+            guard let directory = try? folder(create: false),
+                  let entries = try? ClaudeWorkspace.entries(in: directory) else { return [] }
+            return entries.compactMap { entry in
+                guard let id = UUID(uuidString: entry.cliSessionId) else { return nil }
+                return (id, entry.cwd, entry.title)
+            }
+        }
+
+        func containsOpenSession(localID: String, cliID: UUID, workspace: URL) -> Bool {
+            guard ClaudeNavigation.isLocalSessionID(localID),
+                  let directory = try? folder(create: false),
+                  let entry = ClaudeWorkspace.entry(at: directory.appendingPathComponent(localID + ".json")) else { return false }
+            return matches(entry, cliID: cliID, workspace: workspace)
+        }
+
+        func continuationID(cliID: UUID, workspace: URL) throws -> String? {
+            guard let directory = try folder(create: false) else { return nil }
+            let entries = try ClaudeWorkspace.entries(in: directory).filter {
+                !$0.isArchived && matches($0, cliID: cliID, workspace: workspace)
+            }
+            return entries.count == 1 ? entries.first?.sessionId : nil
+        }
+
+        private func matches(_ entry: Entry, cliID: UUID, workspace: URL) -> Bool {
+            guard UUID(uuidString: entry.cliSessionId) == cliID else { return false }
+            let paths = [entry.cwd, entry.originCwd].map {
+                URL(fileURLWithPath: $0).resolvingSymlinksInPath().standardizedFileURL.path
+            }
+            let path = workspace.resolvingSymlinksInPath().standardizedFileURL.path
+            if paths.contains(path) { return true }
+            // Desktop can recreate a worktree under a new name while keeping the CLI session ID.
+            guard let worktree = path.range(of: "/.claude/worktrees/", options: .backwards) else { return false }
+            return paths[1] == String(path[..<worktree.lowerBound])
+        }
+
         func folder(create: Bool) throws -> URL? {
             let ids = scope.components(separatedBy: ".")
             guard ids.count == 2, ids.allSatisfy({ UUID(uuidString: $0) != nil }),
@@ -228,20 +264,23 @@ struct ClaudeWorkspace {
         let recordKind: String?
     }
 
-    private func entries(in folder: URL) throws -> [Entry] {
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isSymbolicLinkKey])
-        return files.compactMap { file in
-            guard file.pathExtension == "json", file.lastPathComponent.hasPrefix("local_"),
-                  (try? file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
-                  let bytes = try? Data(contentsOf: file),
-                  let item = try? JSONDecoder().decode(Entry.self, from: bytes),
-                  file.deletingPathExtension().lastPathComponent == item.sessionId,
-                  UUID(uuidString: String(item.sessionId.dropFirst(6))) != nil,
-                  UUID(uuidString: item.cliSessionId) != nil,
-                  item.cwd.hasPrefix("/"), item.originCwd.hasPrefix("/"),
-                  item.recordKind == nil || item.recordKind == "ccd" else { return nil }
-            return item
-        }
+    private static func entry(at file: URL) -> Entry? {
+        guard file.pathExtension == "json",
+              let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              info.isRegularFile == true, info.isSymbolicLink == false,
+              let bytes = try? Data(contentsOf: file),
+              let item = try? JSONDecoder().decode(Entry.self, from: bytes),
+              file.deletingPathExtension().lastPathComponent == item.sessionId,
+              ClaudeNavigation.isLocalSessionID(item.sessionId),
+              UUID(uuidString: item.cliSessionId) != nil,
+              item.cwd.hasPrefix("/"), item.originCwd.hasPrefix("/"),
+              item.recordKind == nil || item.recordKind == "ccd" else { return nil }
+        return item
+    }
+
+    private static func entries(in folder: URL) throws -> [Entry] {
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        return files.compactMap(Self.entry(at:))
     }
 
     @discardableResult
@@ -259,11 +298,11 @@ struct ClaudeWorkspace {
             }
         }
         guard let output = try destination.folder(create: true) else { return 0 }
-        var known = Set(try entries(in: output).map(\.cliSessionId))
+        var known = Set(try Self.entries(in: output).map(\.cliSessionId))
         var count = 0
         for source in sources {
             guard let input = try source.folder(create: false), input != output else { continue }
-            for entry in try entries(in: input) where transcripts.contains(entry.cliSessionId) {
+            for entry in try Self.entries(in: input) where transcripts.contains(entry.cliSessionId) {
                 let file = output.appendingPathComponent(entry.sessionId + ".json")
                 guard !fm.fileExists(atPath: file.path), known.insert(entry.cliSessionId).inserted else { continue }
                 try JSONEncoder().encode(entry).write(to: file, options: .withoutOverwriting)

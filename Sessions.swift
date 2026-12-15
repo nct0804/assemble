@@ -6,11 +6,13 @@ struct SessionHome: Hashable {
     let directory: URL
     let label: String
 
+    static func standard(for client: Client) -> URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(client == .codex ? ".codex" : ".claude")
+    }
+
     static func local(profiles: [Profile]) -> [Self] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
         return Client.allCases.flatMap { client in
-            let standard = home.appendingPathComponent(client == .codex ? ".codex" : ".claude")
-            var homes = [Self(client: client, directory: standard, label: "Default store")]
+            var homes = [Self(client: client, directory: standard(for: client), label: "Default store")]
             if let path = ProcessInfo.processInfo.environment[client.configKey], path.hasPrefix("/") {
                 homes.append(Self(client: client, directory: URL(fileURLWithPath: path), label: "Configured store"))
             }
@@ -35,15 +37,30 @@ struct LocalSession: Identifiable {
 
     var id: URL { file }
 
+    var project: URL {
+        guard home.client == .claude,
+              let range = workspace.path.range(of: "/.claude/worktrees/", options: .backwards),
+              range.upperBound < workspace.path.endIndex else { return workspace }
+        return URL(fileURLWithPath: String(workspace.path[..<range.lowerBound]))
+    }
+
+    var codexDesktopLink: URL? {
+        guard home.client == .codex,
+              home.directory.standardizedFileURL.path == SessionHome.standard(for: .codex).path else { return nil }
+        return URL(string: "codex://threads/\(uuid.uuidString.lowercased())")
+    }
+
     // Only the canonical workspace and exact provider session ID enter the command.
     func resumeScript(executable: URL) -> String {
         let arguments = home.client == .codex ? ["resume", uuid.uuidString.lowercased()] : ["--resume", uuid.uuidString.lowercased()]
         let command = ([executable.path] + arguments).map(Self.quote).joined(separator: " ")
+        let config = home.directory.standardizedFileURL.path == SessionHome.standard(for: home.client).path
+            ? "unset \(home.client.configKey)" : "export \(home.client.configKey)=\(Self.quote(home.directory.path))"
         return """
         #!/bin/sh
         /bin/rm -f -- "$0"
         cd -- \(Self.quote(workspace.path)) || exit 1
-        export \(home.client.configKey)=\(Self.quote(home.directory.path))
+        \(config)
         exec \(command)
 
         """
@@ -53,11 +70,23 @@ struct LocalSession: Identifiable {
         "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
-    @MainActor func resume() throws {
+    @MainActor func resume(openClaudeSession: @MainActor (LocalSession) async throws -> Bool) async throws {
         guard !ambiguous else { throw DesktopFailure("More than one transcript has this session ID in the same store.") }
         guard let current = SessionDiscovery.read(file, in: home, includeTitle: false),
               current.uuid == uuid, current.workspace == workspace else {
             throw DesktopFailure("This session changed on disk. Refresh Sessions and try again.")
+        }
+        if let link = codexDesktopLink,
+           let desktop = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Client.codex.bundleID) {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            NSWorkspace.shared.open([link], withApplicationAt: desktop, configuration: configuration) { _, error in
+                if let error { DispatchQueue.main.async { NSAlert(error: error).runModal() } }
+            }
+            return
+        }
+        if home.client == .claude, try await openClaudeSession(self) {
+            return
         }
         var isDirectory: ObjCBool = false
         let fm = FileManager.default
@@ -116,7 +145,7 @@ enum SessionDiscovery {
         return URL(fileURLWithPath: String(cString: path))
     }
 
-    static func scan(homes: [SessionHome], includeTitles: Bool) -> Result {
+    static func scan(homes: [SessionHome], includeTitles: Bool, claudeAccounts: [DesktopAccount] = []) -> Result {
         var result = Result()
         var visited = Set<URL>()
         for home in homes {
@@ -131,6 +160,11 @@ enum SessionDiscovery {
                 }
             }
         }
+        let desktopTitles = includeTitles ? claudeAccounts.flatMap { account -> [(id: UUID, workspace: String, title: String)] in
+            guard let scope = Usage.claude(at: account.folder).scope else { return [] }
+            return ClaudeWorkspace.Index(desktop: account.folder, scope: scope).sessionTitles()
+        } : []
+        let titlesByID = Dictionary(grouping: desktopTitles, by: \.id)
         let copies = Dictionary(grouping: result.sessions) { Key(client: $0.home.client, uuid: $0.uuid) }
         result.sessions = result.sessions.map { session in
             let candidates = copies[Key(client: session.home.client, uuid: session.uuid)] ?? []
@@ -140,8 +174,11 @@ enum SessionDiscovery {
                     return other.file.path.hasPrefix(otherStore + "/")
                 }
             }
+            let desktopTitle = session.home.client == .claude ? titlesByID[session.uuid]?.lazy
+                .filter { canonical(URL(fileURLWithPath: $0.workspace)) == session.workspace }
+                .compactMap { claudePreview($0.title) }.first : nil
             return LocalSession(uuid: session.uuid, home: session.home, file: session.file,
-                                workspace: session.workspace, title: session.title, updated: session.updated,
+                                workspace: session.workspace, title: desktopTitle ?? session.title, updated: session.updated,
                                 ambiguous: ambiguous)
         }.sorted { ($0.updated, $0.file.path) > ($1.updated, $1.file.path) }
         return result
@@ -176,12 +213,47 @@ enum SessionDiscovery {
         struct Metadata: Decodable {
             let id: UUID
             let cwd: String
+            let generated: Bool
+
+            init(from decoder: Decoder) throws {
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                id = try values.decode(UUID.self, forKey: .id)
+                cwd = try values.decode(String.self, forKey: .cwd)
+                let threadSource = try? values.decode(String.self, forKey: .threadSource)
+                let source = try? values.decode(String.self, forKey: .source)
+                let sourceFields = try? values.nestedContainer(keyedBy: SourceKeys.self, forKey: .source)
+                generated = ["subagent", "guardian_review"].contains(threadSource ?? "")
+                    || source == "subagent" || sourceFields?.contains(.subagent) == true
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case id, cwd, source
+                case threadSource = "thread_source"
+            }
+            private enum SourceKeys: String, CodingKey { case subagent }
         }
         let type: String?
         let payload: Metadata?
         let sessionId: UUID?
         let cwd: String?
         let isSidechain: Bool?
+    }
+
+    private struct ClaudeDerivation: Decodable {
+        struct Origin: Decodable { let via: String? }
+        let sessions: [Origin]
+    }
+
+    private struct ClaudeTitle: Decodable {
+        let customTitle: String
+    }
+
+    private static func claudePreview(_ text: String?) -> String? {
+        guard let text else { return nil }
+        let clean = text.replacingOccurrences(of: "(?s)<system-reminder>.*?</system-reminder>", with: "", options: .regularExpression)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !clean.isEmpty, !clean.hasPrefix("<system-reminder>") else { return nil }
+        return String(clean.prefix(140))
     }
 
     private struct ClaudePrompt: Decodable {
@@ -234,24 +306,33 @@ enum SessionDiscovery {
         if home.client == .codex {
             guard name.hasPrefix("rollout-"), let line = lines.first,
                   let header = try? decoder.decode(Header.self, from: Data(line)),
-                  header.type == "session_meta", let meta = header.payload, meta.id == id else { return nil }
+                  header.type == "session_meta", let meta = header.payload, meta.id == id,
+                  !meta.generated else { return nil }
             cwd = meta.cwd
             title = codexTitles[id]
         } else {
             guard name.count == 36 else { return nil }
             var workspace: String?
+            var prompt: String?
             for line in lines.prefix(80) {
                 guard let header = try? decoder.decode(Header.self, from: Data(line)),
-                      header.sessionId == id, header.isSidechain != true,
+                      header.sessionId == id, header.isSidechain != true else { continue }
+                if header.type == "derived-from",
+                   let origin = try? decoder.decode(ClaudeDerivation.self, from: Data(line)),
+                   origin.sessions.contains(where: { $0.via == "subprocess" }) { return nil }
+                if includeTitle, header.type == "custom-title" {
+                    title = claudePreview((try? decoder.decode(ClaudeTitle.self, from: Data(line)))?.customTitle) ?? title
+                }
+                guard header.type == "user",
                       let path = header.cwd, path.hasPrefix("/") else { continue }
                 if workspace == nil { workspace = path }
-                if !includeTitle || header.type == "user" {
-                    if includeTitle { title = (try? decoder.decode(ClaudePrompt.self, from: Data(line)))?.message.content }
-                    break
+                if includeTitle, prompt == nil {
+                    prompt = claudePreview((try? decoder.decode(ClaudePrompt.self, from: Data(line)))?.message.content)
                 }
             }
             guard let workspace else { return nil }
             cwd = workspace
+            title = title ?? prompt
         }
         guard cwd.hasPrefix("/"), !cwd.contains("\0") else { return nil }
         let label = title?.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -274,11 +355,17 @@ enum SessionDiscovery {
 
 struct SessionsView: View {
     let profiles: [Profile]
+    let claudeAccounts: [DesktopAccount]
+    let openClaudeSession: @MainActor (LocalSession) async throws -> Bool
     @AppStorage("discoverSessions") private var discover = true
     @AppStorage("showSessionTitles") private var showTitles = true
     @State private var result: SessionDiscovery.Result?
     @State private var refreshID = UUID()
     @State private var error: String?
+    @State private var opening: URL?
+    @State private var search = ""
+    @State private var agent: Client?
+    @State private var expandedProject: URL?
 
     private struct Scan: Equatable {
         let profiles: [UUID]
@@ -288,7 +375,14 @@ struct SessionsView: View {
     }
 
     private var projects: [(key: URL, value: [LocalSession])] {
-        let groups = Dictionary(grouping: result?.sessions ?? [], by: \.workspace)
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sessions = (result?.sessions ?? []).filter { session in
+            guard agent == nil || session.home.client == agent else { return false }
+            return query.isEmpty || session.workspace.path.localizedStandardContains(query)
+                || (showTitles && session.title?.localizedStandardContains(query) == true)
+                || session.uuid.uuidString.localizedStandardContains(query)
+        }
+        let groups = Dictionary(grouping: sessions, by: \.project)
         return groups.sorted { lhs, rhs in
             let left = lhs.value.first?.updated ?? .distantPast
             let right = rhs.value.first?.updated ?? .distantPast
@@ -310,19 +404,57 @@ struct SessionsView: View {
                         .accessibilityLabel("Refresh sessions")
                         .help("Refresh sessions")
                 }
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                    TextField("Search sessions and projects", text: $search)
+                        .textFieldStyle(.plain)
+                    if !search.isEmpty {
+                        Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary)
+                            .accessibilityLabel("Clear search")
+                    }
+                }
+                .padding(8)
+                .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                Picker("Agent", selection: $agent) {
+                    Text("All agents").tag(nil as Client?)
+                    Text("Codex").tag(Client.codex as Client?)
+                    Text("Claude Code").tag(Client.claude as Client?)
+                }.pickerStyle(.segmented).labelsHidden()
                 if let result {
+                    let matchingProjects = projects
                     if result.sessions.isEmpty {
                         Text("No local Codex or Claude Code sessions found.").foregroundStyle(.secondary)
+                    } else if matchingProjects.isEmpty {
+                        Text("No sessions match your search and agent filter.").foregroundStyle(.secondary)
                     } else {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 12) {
-                                ForEach(projects, id: \.key) { project in
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text(project.key.lastPathComponent.isEmpty ? "/" : project.key.lastPathComponent)
-                                            .font(.headline)
-                                        Text(project.key.path).font(.caption).foregroundStyle(.secondary)
-                                            .lineLimit(1).truncationMode(.middle).help(project.key.path)
-                                        ForEach(project.value) { session in row(session) }
+                                ForEach(matchingProjects, id: \.key) { project in
+                                    DisclosureGroup(isExpanded: Binding(
+                                        get: { expandedProject == project.key },
+                                        set: { expanded in
+                                            if expanded { expandedProject = project.key }
+                                            else if expandedProject == project.key { expandedProject = nil }
+                                        }
+                                    )) {
+                                        VStack(spacing: 5) {
+                                            ForEach(project.value) { session in row(session) }
+                                        }.padding(.top, 6)
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            HStack(spacing: 8) {
+                                                Text(project.key.lastPathComponent.isEmpty ? "/" : project.key.lastPathComponent)
+                                                    .font(.headline).lineLimit(1).truncationMode(.middle)
+                                                Text("\(project.value.count)")
+                                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                                    .accessibilityLabel("\(project.value.count) sessions")
+                                            }
+                                            Text(project.key.path).font(.caption).foregroundStyle(.secondary)
+                                                .lineLimit(1).truncationMode(.middle).help(project.key.path)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
                                     }
                                 }
                             }.padding(.trailing, 6)
@@ -346,7 +478,9 @@ struct SessionsView: View {
             let homes = SessionHome.local(profiles: profiles)
             let titles = showTitles
             repeat {
-                let scan = Task.detached(priority: .utility) { SessionDiscovery.scan(homes: homes, includeTitles: titles) }
+                let scan = Task.detached(priority: .utility) {
+                    SessionDiscovery.scan(homes: homes, includeTitles: titles, claudeAccounts: claudeAccounts)
+                }
                 let reading = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
                 guard !Task.isCancelled else { return }
                 result = reading
@@ -362,14 +496,23 @@ struct SessionsView: View {
                     .font(.callout.weight(.medium)).lineLimit(2)
                 Text("\(session.home.client == .codex ? "Codex" : "Claude Code") · \(session.home.label) · \(session.updated.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if session.workspace.path != session.project.path {
+                    Text("Worktree · \(session.workspace.lastPathComponent)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).help(session.workspace.path)
+                }
             }
             Spacer(minLength: 4)
             Button("Continue") {
-                do { try session.resume(); error = nil }
-                catch { self.error = error.localizedDescription }
+                guard opening == nil else { return }
+                opening = session.id
+                Task {
+                    defer { opening = nil }
+                    do { try await session.resume(openClaudeSession: openClaudeSession); error = nil }
+                    catch { self.error = error.localizedDescription }
+                }
             }
-            .disabled(session.ambiguous)
-            .help(session.ambiguous ? "More than one transcript has this ID in the same store" : "Continue this session in Terminal")
+            .disabled(session.ambiguous || opening != nil)
+            .help(session.ambiguous ? "More than one transcript has this ID in the same store" : "Open this conversation with \(session.home.client.title)")
         }
         .padding(8)
         .background(.background.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))

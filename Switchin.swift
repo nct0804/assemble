@@ -44,6 +44,29 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
     @Published private(set) var requestingNotificationPermission = false
     @Published private(set) var usageReminderError = ""
     private var usageReminderTimer: Timer?
+    private var claudeMonitorTask: Task<Void, Never>?
+
+    @MainActor private func monitorClaudeUsage() {
+        claudeMonitorTask?.cancel()
+        claudeMonitorTask = Task { [weak self] in
+            var monitor = ClaudeUsageMonitor()
+            while !Task.isCancelled {
+                guard let folders = self?.accounts(for: .claude).map(\.folder) else { return }
+                let changes = await Task.detached(priority: .utility) { [monitor] in
+                    var next = monitor
+                    let changed = next.changedFolders(folders)
+                    return (next, changed)
+                }.value
+                monitor = changes.0
+                guard !Task.isCancelled else { return }
+                // Read the latest account and cache after the metadata check.
+                for account in self?.accounts(for: .claude) ?? [] where changes.1.contains(account.folder) {
+                    self?.usage[account.id] = ClaudeSync.cached(account)
+                }
+                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(3))
+            }
+        }
+    }
 
     func accounts(for client: Client) -> [DesktopAccount] {
         let all = registeredAccounts(for: client)
@@ -71,12 +94,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
     }
 
     @MainActor func syncClaude(_ account: DesktopAccount, app: NSRunningApplication? = nil,
-                               showAfterLogin: Bool = false) {
+                               mode: ClaudeSync.Mode = .observe) {
         refreshClaudeCards()
-        sync.start(account, app: app) { [weak self] in
+        sync.start(account, app: app, mode: mode) { [weak self] in
             guard let self else { return }
             self.refreshClaudeCards()
-            if showAfterLogin && !self.isShowing { self.togglePopover() }
+            if mode == .signIn && !self.isShowing { self.togglePopover() }
         }
     }
 
@@ -276,6 +299,52 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
 
     @Published private(set) var switchingClaude = false
 
+    @MainActor func openClaudeSession(_ session: LocalSession) async throws -> Bool {
+        guard !switchingClaude, adding != .claude else {
+            throw DesktopFailure("Finish the Claude account change and try again.")
+        }
+        let accounts = accounts(for: .claude)
+        if await ClaudeNavigation.focusOpenCodeSession(session, accounts: accounts) { return true }
+        let candidates = await Task.detached(priority: .userInitiated) {
+            accounts.compactMap { account -> (DesktopAccount, ClaudeWorkspace.Index, String)? in
+                let projects = account.profile?.directory.appendingPathComponent("projects") ?? ClaudeWorkspace.standard
+                let root = projects.resolvingSymlinksInPath().standardizedFileURL.path
+                guard session.file.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(root + "/"),
+                      let scope = Usage.claude(at: account.folder).scope,
+                      !ClaudeSync.cached(account).isFreePlan else { return nil }
+                let index = ClaudeWorkspace.Index(desktop: account.folder, scope: scope)
+                guard let id = try? index.continuationID(cliID: session.uuid, workspace: session.workspace) else { return nil }
+                return (account, index, id)
+            }
+        }.value
+        guard let (account, index, id) = candidates.first(where: { $0.0.id == activeIDs[.claude] })
+            ?? candidates.first(where: { $0.0.id == selected[Client.claude.rawValue] })
+            ?? (candidates.count == 1 ? candidates.first : nil) else {
+            if candidates.isEmpty { return false }
+            throw DesktopFailure("More than one Claude account has this session. Open the account you want and try again.")
+        }
+        let app = try await withCheckedThrowingContinuation { continuation in
+            openClaude(account) { continuation.resume(with: $0) }
+        }
+        guard !app.isTerminated,
+              NSRunningApplication.runningApplications(withBundleIdentifier: Client.claude.bundleID)
+                .filter({ !$0.isTerminated }) == [app],
+              let bundle = app.bundleURL,
+              index.containsOpenSession(localID: id, cliID: session.uuid, workspace: session.workspace),
+              let link = URL(string: "claude://code/continue?session=\(id)") else {
+            throw DesktopFailure("Couldn’t verify the selected session in Claude Desktop after opening the account.")
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            NSWorkspace.shared.open([link], withApplicationAt: bundle, configuration: configuration) { _, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume() }
+            }
+        }
+        return true
+    }
+
     @MainActor func openClaude(_ account: DesktopAccount, restart: NSRunningApplication? = nil,
                                completion: @escaping (Result<NSRunningApplication, Error>) -> Void) {
         guard !switchingClaude, adding != .claude else {
@@ -443,6 +512,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
         popover.contentViewController = NSHostingController(rootView: AccountsView(owner: self, sync: sync))
         UNUserNotificationCenter.current().delegate = self
         scheduleUsageReminders()
+        monitorClaudeUsage()
         togglePopover()
         if let account = accounts(for: .claude).first(where: { $0.id == selected[Client.claude.rawValue] }),
            (ClaudeSync.cached(account).email == nil || ClaudeSync.cached(account).plan == "Free"),
@@ -521,7 +591,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
                     refreshClaudeCards()
                     openClaude(account, restart: app) { result in
                         switch result {
-                        case .success(let instance): self.syncClaude(account, app: instance, showAfterLogin: true)
+                        case .success(let instance): self.syncClaude(account, app: instance, mode: .signIn)
                         case .failure(let error):
                             self.signInError = error.localizedDescription
                             if !self.isShowing { self.togglePopover() }
@@ -598,7 +668,10 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { cancelSignIn() }
+    func applicationWillTerminate(_ notification: Notification) {
+        claudeMonitorTask?.cancel()
+        cancelSignIn()
+    }
 
     func remove(_ profile: Profile) throws {
         guard !switchingCodex, !switchingClaude, adding != .claude else { throw DesktopFailure("Wait for the account switch to finish.") }
