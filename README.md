@@ -1,6 +1,23 @@
-# Switchin’
+<p align="center">
+  <img src="docs/brand/icon.svg" width="100" alt="Switchin’ logo with two arrows pointing in opposite directions">
+</p>
 
-Open Codex and Claude desktop profiles from the macOS menu bar. Compare five-hour and weekly usage before you switch, then jump back to the window you need.
+<h1 align="center">Switchin’</h1>
+<p align="center"><strong>Switch coding accounts. Keep your local work close.</strong></p>
+<p align="center">A native macOS menu bar app for account switching, usage limits and local coding sessions.</p>
+
+## Why use Switchin’?
+
+- **Know when you’re running low.** See five-hour and weekly usage, reset times and optional low-usage notifications before you start another task.
+- **Switch accounts without hunting through settings.** Open a saved account from the menu bar and see which one is active.
+- **Pick up local work.** Open the Sessions tab to find a Codex or Claude Code conversation by workspace and resume it through its original CLI.
+
+## Client support
+
+| Codex | Claude | Antigravity | OpenCode |
+| --- | --- | --- | --- |
+| Available | Available | Planned | Planned |
+| Account switching, usage and local sessions | Account switching, usage and local Claude Code sessions | Roadmap preview | Roadmap preview |
 
 <p align="center">
   <picture>
@@ -10,7 +27,7 @@ Open Codex and Claude desktop profiles from the macOS menu bar. Compare five-hou
 </p>
 
 **Prototype · macOS · SwiftUI and AppKit**
-The preview uses fictional accounts. The app opens desktop profiles. Automatic task handoffs and shared memory are still [design proposals](docs/adr/).
+The screenshots use fictional accounts. The in-app Antigravity and OpenCode tabs show roadmap status. The app opens desktop profiles. Automatic task handoffs and shared memory are still [design proposals](docs/adr/).
 
 ## Build and run
 
@@ -34,6 +51,14 @@ open .build/Switchin.app
    **Claude Code** shares the local `~/.claude/projects` directory, including transcripts and project memory. Only add accounts you trust with this data. Changes and deletions there affect all linked accounts. Switchin’ adds missing local session entries before launch. This depends on Claude Desktop’s file format. Existing entries and private project directories are never overwritten. Claude Chat, cloud Projects, account permissions and the standalone CLI login remain separate. Removing a card leaves the local link in place.
 
 **Codex** checks email and workspace ID against the local login. **Claude** uses separate Desktop folders. Browser callbacks and Keychain entries may be shared. Check Chat and Code separately, especially after client updates.
+
+## Continuing local sessions
+
+Open **Sessions** to see local Codex and Claude Code conversations from the default, configured and saved profile stores. Switchin’ scans when the tab opens and refreshes it while visible. Shared stores appear once. Sessions with the same workspace path appear under the same project, and each conversation keeps its own session ID.
+
+**Continue** opens Terminal in the recorded workspace and resumes the exact session through the original provider’s CLI and configuration directory. The CLI uses its own sign-in. Switchin’ does not submit a prompt or move conversation history between accounts. Cloud-only sessions and Claude Chat conversations are outside local discovery.
+
+Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Switchin’ keeps the index in memory while Sessions is open. It leaves transcripts and provider-managed memory at their existing locations.
 
 ## Reading usage
 
@@ -59,7 +84,7 @@ After building, run the offline checks for usage parsing, reset times and profil
 
 ```sh
 swiftc -D TESTING -module-cache-path .build/modules \
-  Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift DesktopTests.swift \
+  Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift DesktopTests.swift \
   -o .build/DesktopTests
 .build/DesktopTests
 ```

@@ -163,6 +163,7 @@ struct DesktopTests {
         try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: false,
                                                  attributes: [.posixPermissions: 0o700])
         let now = Date(timeIntervalSince1970: 10000)
+        try! testSessionDiscovery(at: root.appendingPathComponent("session-discovery"))
         precondition(Limit(101) == nil && Limit(-1) == nil)
         precondition(ClaudeNavigation.isAccountButton(role: "AXPopUpButton", labels: ["Test User Pro"]))
         precondition(!ClaudeNavigation.isAccountButton(role: "AXPopUpButton", labels: ["More options for Pro"]))
@@ -397,4 +398,69 @@ struct DesktopTests {
         else { try! FileManager.default.removeItem(at: root) }
         exit(failed ? 1 : 0)
     }
+    private static func testSessionDiscovery(at root: URL) throws {
+        let fm = FileManager.default
+        let workspace = root.appendingPathComponent("first/project's work")
+        let sameName = root.appendingPathComponent("second/project's work")
+        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try fm.createDirectory(at: sameName, withIntermediateDirectories: true)
+        let alias = root.appendingPathComponent("workspace alias")
+        try fm.createSymbolicLink(at: alias, withDestinationURL: workspace)
+        let codex = SessionHome(client: .codex, directory: root.appendingPathComponent("codex"), label: "Default")
+        let linked = SessionHome(client: .codex, directory: root.appendingPathComponent("linked"), label: "Linked")
+        let claude = SessionHome(client: .claude, directory: root.appendingPathComponent("claude"), label: "Private")
+        let codexID = UUID(), otherID = UUID(), claudeID = UUID()
+
+        func write(_ records: [[String:Any]], to file: URL) throws {
+            try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            var data = Data()
+            for record in records {
+                data.append(try JSONSerialization.data(withJSONObject: record))
+                data.append(10)
+            }
+            try data.write(to: file)
+        }
+
+        func writeCodex(_ id: UUID, workspace: URL, store: String) throws {
+            let file = codex.directory.appendingPathComponent(store + "/rollout-2026-01-01-" + id.uuidString + ".jsonl")
+            try write([["type":"session_meta", "payload":["id":id.uuidString, "cwd":workspace.path]]], to: file)
+        }
+
+        try writeCodex(codexID, workspace: workspace, store: "sessions/2026/01/01")
+        try writeCodex(otherID, workspace: sameName, store: "archived_sessions")
+        try write([["id":codexID.uuidString, "thread_name":"Fix authentication"]], to: codex.directory.appendingPathComponent("session_index.jsonl"))
+        try fm.createDirectory(at: linked.directory, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: linked.directory.appendingPathComponent("sessions"),
+                                  withDestinationURL: codex.directory.appendingPathComponent("sessions"))
+        try write([["type":"user", "sessionId":claudeID.uuidString, "cwd":alias.path,
+                    "message":["content":[["type":"text", "text":"Review migrations"]]]]],
+                  to: claude.directory.appendingPathComponent("projects/encoded/" + claudeID.uuidString + ".jsonl"))
+        let homes = [codex, linked, claude]
+        let result = SessionDiscovery.scan(homes: homes, includeTitles: true)
+        precondition(result.unreadableStores == 0 && result.sessions.count == 3)
+        let tasks = result.sessions.filter { $0.workspace.path == workspace.path }
+        precondition(Set(tasks.map(\.uuid)) == [codexID, claudeID])
+        precondition(Set(tasks.compactMap(\.title)) == ["Fix authentication", "Review migrations"])
+        precondition(result.sessions.first { $0.uuid == otherID }?.workspace.path == sameName.path)
+        let hidden = SessionDiscovery.scan(homes: homes, includeTitles: false)
+        precondition(hidden.sessions.allSatisfy { $0.title == nil })
+
+        let command = tasks.first { $0.uuid == claudeID }!.resumeScript(executable: URL(fileURLWithPath: "/bin/echo"))
+        let launch = Process()
+        let pipe = Pipe()
+        launch.executableURL = URL(fileURLWithPath: "/bin/sh")
+        launch.arguments = ["-c", command, root.appendingPathComponent("unused.command").path]
+        launch.standardOutput = pipe
+        try launch.run()
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
+        launch.waitUntilExit()
+        precondition(launch.terminationStatus == 0)
+        precondition(String(decoding: output, as: UTF8.self) == "--resume " + claudeID.uuidString.lowercased() + "\n")
+
+        try writeCodex(codexID, workspace: sameName, store: "sessions/duplicate")
+        let duplicates = SessionDiscovery.scan(homes: homes, includeTitles: false).sessions.filter { $0.uuid == codexID }
+        precondition(duplicates.count == 2 && duplicates.allSatisfy(\.ambiguous))
+        print("Session discovery, workspace grouping, shared stores, privacy and exact resume command passed")
+    }
+
 }

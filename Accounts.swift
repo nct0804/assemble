@@ -68,6 +68,10 @@ struct Meter: View {
 }
 
 struct AccountsView: View {
+    private enum Section: String, CaseIterable {
+        case accounts = "Accounts", sessions = "Sessions", settings = "Settings"
+    }
+
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var owner: MenuApp
     @ObservedObject var sync: ClaudeSync
@@ -76,7 +80,9 @@ struct AccountsView: View {
     @AppStorage("refreshMinutes") private var minutes = 5
     @AppStorage("remaining") private var remaining = false
     @AppStorage("showClock") private var showClock = true
-    @State private var settings = false
+    @State private var section = Section.accounts
+    @AppStorage("discoverSessions") private var discoverSessions = true
+    @AppStorage("showSessionTitles") private var showSessionTitles = true
     @State private var editing: DesktopAccount?
     @State private var removing = false
     @State private var confirmClaude = false
@@ -225,9 +231,12 @@ struct AccountsView: View {
         }
     }
 
+    @State private var plannedClient: String?
+
     private var dashboard: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
+                Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mint).accessibilityHidden(true)
                 Text("Switchin’").font(.system(size: 19, weight: .bold, design: .rounded))
                 Spacer()
                 Button { refreshDesktop() } label: {
@@ -238,15 +247,40 @@ struct AccountsView: View {
                     }
                 }.help("Refresh usage")
                     .disabled((client == .claude && sync.running) || owner.refreshingUsage).accessibilityLabel("Refresh")
-                Button { settings = true } label: { Image(systemName: "gearshape").frame(width: 24, height: 24) }.help("Settings").accessibilityLabel("Settings")
+                Button { section = .settings } label: { Image(systemName: "gearshape").frame(width: 24, height: 24) }.help("Settings").accessibilityLabel("Settings")
             }.buttonStyle(.plain)
-            Picker("Desktop and average allowance remaining", selection: $client) {
-                ForEach(Client.allCases, id: \.self) { provider in
-                    Text(tabTitle(provider)).tag(provider)
+            Picker("Desktop client", selection: Binding(
+                get: { plannedClient ?? client.rawValue },
+                set: { selected in
+                    if let provider = Client(rawValue: selected) {
+                        plannedClient = nil
+                        client = provider
+                    } else {
+                        plannedClient = selected
+                    }
                 }
+            )) {
+                ForEach(Client.allCases, id: \.self) { provider in
+                    Text(tabTitle(provider)).tag(provider.rawValue)
+                }
+                Text("Antigravity").tag("Antigravity")
+                Text("OpenCode").tag("OpenCode")
             }
             .labelsHidden().pickerStyle(.segmented)
-            .help("Average remaining allowance across accounts with a current reading for each window")
+            if let plannedClient {
+                VStack(spacing: 6) {
+                    Text(plannedClient).font(.headline)
+                    Text("Planned integration").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 120)
+            } else {
+                accountList
+            }
+        }
+    }
+
+    private var accountList: some View {
+        VStack(spacing: 12) {
             if client == .claude && !sync.message.isEmpty {
                 HStack {
                     Text(sync.message).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -311,6 +345,9 @@ struct AccountsView: View {
 
     private var preferences: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Picker("Account settings", selection: $client) {
+                ForEach(Client.allCases, id: \.self) { Text($0.title).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden()
             Toggle("Mask email addresses", isOn: $mask)
             Toggle("Show remaining allowance", isOn: $remaining)
             Toggle("Show local reset time", isOn: $showClock)
@@ -326,6 +363,13 @@ struct AccountsView: View {
             if !owner.usageReminderError.isEmpty {
                 Text(owner.usageReminderError).font(.caption).foregroundStyle(.red)
             }
+            Divider()
+            Text("Memory and privacy").font(.headline)
+            Toggle("Discover local sessions", isOn: $discoverSessions)
+            Toggle("Show conversation titles and previews", isOn: $showSessionTitles)
+                .disabled(!discoverSessions)
+            Text("Switchin’ keeps the session list in memory while Sessions is open. Continuing a session uses its original local transcript.")
+                .font(.caption).foregroundStyle(.secondary)
             Divider()
             Text(client.title + " accounts").font(.headline)
             VStack(spacing: 8) {
@@ -365,7 +409,7 @@ struct AccountsView: View {
         sync.cancel()
         opening = account.id
         editing = nil
-        settings = false
+        section = .accounts
         let completion: (Result<NSRunningApplication, Error>) -> Void = { result in
             opening = nil
             switch result {
@@ -404,23 +448,33 @@ struct AccountsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if settings || editing != nil {
+            Picker("Switchin’ navigation", selection: $section) {
+                ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden()
+                .onChange(of: section) { editing = nil; error = "" }
+            if let editing, section == .settings {
                 HStack {
                     Button {
-                        if editing != nil { editing = nil } else { settings = false }
+                        self.editing = nil
                         error = ""
                     } label: { Label("Back", systemImage: "chevron.left") }.buttonStyle(.plain)
                     Spacer()
-                    Text(editing == nil ? "Settings" : "Account details").font(.headline)
+                    Text("Account details").font(.headline)
                 }
                 Divider()
-                if let editing { editor(editing) } else { preferences }
-            } else { dashboard }
+                editor(editing)
+            } else {
+                switch section {
+                case .accounts: dashboard
+                case .sessions: SessionsView(profiles: owner.profiles)
+                case .settings: ScrollView { preferences }.frame(maxHeight: 470)
+                }
+            }
             if !error.isEmpty { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
         }.padding(16).frame(width: 410).fixedSize(horizontal: false, vertical: true)
             .onAppear { now = Date(); owner.refreshUsage() }
             .onChange(of: owner.profiles.map(\.id)) { owner.refreshUsage() }
-            .onDisappear { editing = nil; settings = false; confirmClaude = false; error = "" }
+            .onDisappear { editing = nil; section = .accounts; confirmClaude = false; error = "" }
             .onReceive(tick) { date in
                 now = date
                 guard owner.isShowing, editing == nil, minutes > 0, !owner.refreshingUsage else { return }
