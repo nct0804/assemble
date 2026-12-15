@@ -76,6 +76,10 @@ Cancel stops waiting and does not add a card. Pending or cancelled sign-in folde
 
 **Remove from Switchin’** drops the profile from the list and clears its cached Claude readings. It leaves windows, files and sign-ins intact. Sign out in the client first if needed.
 
+## Support Switchin’
+
+If Switchin’ helps you stay on top of usage limits or get back to a coding session, you can support its development with a one-time donation. [Buy me a coffee](https://buymeacoffee.com/nct0804).
+
 ## Development
 
 The build uses `SWITCHIN_SIGN_IDENTITY` when set, or the only valid Apple Development identity when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Switchin’ checks silently for approval for five minutes after a blocked Claude sync. Click **Refresh** to retry later.
