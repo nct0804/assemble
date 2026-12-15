@@ -5,7 +5,7 @@ Open Codex and Claude desktop profiles from the macOS menu bar. Compare five-hou
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
-    <img src="docs/dashboard-light.png" width="410" alt="Switchin’ showing two sample Codex profiles, usage bars, reset times and Open buttons">
+    <img src="docs/dashboard-light.png" width="410" alt="Two Codex accounts with usage bars, reset times and an Active badge on the first account">
   </picture>
 </p>
 
@@ -14,7 +14,7 @@ The preview uses fictional accounts. The app opens desktop profiles. Automatic t
 
 ## Build and run
 
-Use a Mac with Git, the Swift compiler and the macOS SDK. Install the desktop client you want to use. The build script compiles the app locally and applies an ad hoc signature.
+Use a Mac with Git, the Swift compiler and the macOS SDK. Install the desktop client you want to use. The build script compiles and signs the app locally. See [Development](#development) for signing options.
 
 ```sh
 git clone https://github.com/nct0804/switchin.git
@@ -23,25 +23,37 @@ sh build-macos.sh
 open .build/Switchin.app
 ```
 
-1. Click **Switchin’** in the menu bar and select **Codex** or **Claude**. **Default** opens the client's usual profile.
-2. Choose **Add account** for a separate profile. Wait for **Opening…** to finish. If folder verification fails, leave that window signed out.
-3. Sign in through the desktop client. Check the email and workspace inside the client before starting work. Use **Open** to return to a profile.
+1. Click **Switchin’** in the menu bar and select **Codex** or **Claude**. Click anywhere on an account card to open it. **Active** marks the most recently focused running instance for each provider, or its only running instance, when its data folder uniquely matches a listed account.
+2. **Add Codex account** opens the default browser. Choose the intended ChatGPT account. Switchin’ waits up to five minutes for the matching callback, verifies the saved email with a new app-server process and adds the card. Selecting another Codex account requests a clean quit and waits for Codex to exit before launching the destination. Finish active work first.
 
-**A verified folder does not prove which account is signed in.** Browser callbacks and Keychain entries may be shared. Check Chat and Code separately, especially after client updates.
+   Codex opens its normal local workspace on every switch. Switchin’ saves the outgoing file-based ChatGPT login in a private profile and atomically replaces `~/.codex/auth.json`. This also changes the default CLI login. Avoid running two account switchers at once. Switchin’ checks the new account and restores the previous login if verification fails and the file has not changed elsewhere. A failed relaunch leaves the verified account selected.
+
+   All accounts use the same local projects and chats, including edits and deletions. Cloud-only content remains subject to account access. Older private profile files are left in place and are not imported.
+3. **Add Claude account** asks before quitting Claude. Finish active work, then choose **Continue in Claude**. Switchin’ waits for the current process to exit and opens one sign-in window. Sign in there and complete the browser prompt. Avoid reopening Claude from the Dock during sign-in. Switchin’ checks the new account and organization before saving the card. Cancelling or timing out closes the verified sign-in window and attempts to reopen the previous account.
+
+   **Claude Code** shares the local `~/.claude/projects` directory, including transcripts and project memory. Only add accounts you trust with this data. Changes and deletions there affect all linked accounts. Switchin’ adds missing local session entries before launch. This depends on Claude Desktop’s file format. Existing entries and private project directories are never overwritten. Claude Chat, cloud Projects, account permissions and the standalone CLI login remain separate. Removing a card leaves the local link in place.
+
+**Codex** checks email and workspace ID against the local login. **Claude** uses separate Desktop folders. Browser callbacks and Keychain entries may be shared. Check Chat and Code separately, especially after client updates.
 
 ## Reading usage
 
 - **Codex** queries the app server bundled with the desktop client for account and rate-limit data.
-- **Claude** reads the latest local usage sample for the active organization. For email and reset times, choose **Sync… → Start sync**. Allow macOS Accessibility access, open Claude’s account menu for two seconds, then leave **Settings → Usage** visible for a few seconds. Sync reads English labels for up to 90 seconds and caches results in local preferences.
+- **Claude** reads local usage history and automatically checks the signed-in desktop window when opening an account, on **Refresh**, and scheduled refreshes while the popover is visible. Allow Switchin’ in macOS **Privacy & Security → Accessibility** and retry if prompted. Switchin’ may briefly show Claude’s account menu and Usage settings. It uses English controls and works best in Chat with the sidebar visible.
+- **Claude Free** shows the last observed chat input status or a recognized English message-limit notice, with the time checked. An enabled input does not guarantee that Claude will accept the next message. The Free card is excluded from percentage averages. Switchin’ reads the email from the account menu and uses the sidebar display name if it is unavailable.
+- Refresh targets the active Claude account, then the selected account, then the first listed account. Other cards use local snapshots. To retry a specific account, choose **Settings → Claude accounts → your email → Open and sync**. Email and usage are saved separately on this Mac for each profile, account and organization. If the account button is unavailable, Switchin’ can try Claude’s own Settings menu and will indicate when it reused a saved email.
 - A dashed bar means the reading is missing or expired. Refreshing can still return a cached sample. In **Settings**, switch between used and remaining percentages, hide local reset times, mask emails or change the refresh interval.
+- The Codex and Claude tabs show average remaining percentages for the five-hour and weekly windows. Each account with a current reading counts equally in that window. A dash means no current reading is available.
+- Turn on **Settings → Remind me when usage is low** and allow macOS notifications. While Switchin’ runs, it checks both providers every five minutes, including when the popover is closed. Each provider and window alerts once at 20% remaining or below and re-arms when the average rises above 20%. Background checks use Claude’s local readings.
 
 ## Local data
 
-Additional profiles live under `~/Library/Application Support/Switchin/Profiles/`. The short profile code comes from the folder ID and stays visible when emails are masked. Masking only changes the display.
+Cancel stops waiting and does not add a card. Pending or cancelled sign-in folders can remain on disk. Additional profiles live under `~/Library/Application Support/Switchin/Profiles/`. Masking only changes the display.
 
 **Remove from Switchin’** drops the profile from the list and clears its cached Claude readings. It leaves windows, files and sign-ins intact. Sign out in the client first if needed.
 
 ## Development
+
+The build uses `SWITCHIN_SIGN_IDENTITY` when set, or the only valid Apple Development identity when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Switchin’ checks silently for approval for five minutes after a blocked Claude sync. Click **Refresh** to retry later.
 
 After building, run the offline checks for usage parsing, reset times and profile configuration.
 

@@ -12,18 +12,11 @@ struct Limit: Codable {
         used = percent
         self.reset = reset
     }
-
-    func countdown(at now: Date) -> String {
-        guard let reset else { return "Reset unavailable" }
-        let minutes = Int(ceil(reset.timeIntervalSince(now) / 60))
-        if minutes <= 0 { return "Refresh due" }
-        if minutes >= 1440 { return "\(minutes / 1440)d \(minutes / 60 % 24)h" }
-        if minutes >= 60 { return "\(minutes / 60)h \(minutes % 60)m" }
-        return "\(minutes)m"
-    }
 }
 
 struct Usage {
+    var displayName: String?
+    var freeStatus: ClaudeFreeStatus?
     var email: String?
     var plan: String?
     var short: Limit?
@@ -31,6 +24,7 @@ struct Usage {
     var sampled: Date?
     var scope: String?
     var signedOut = false
+    var codexIdentity: CodexIdentity?
 
     mutating func updateCodex(_ limits: [String:Any]) {
         for key in ["primary", "secondary"] {
@@ -72,10 +66,62 @@ struct Usage {
         return result
     }
 
-    // Use the app server shipped with this Desktop installation and the same
-    // profile root used to launch it. Never fall back to another installation.
-    static func codex(root: URL, app: URL) -> Usage {
-        let process = Process()
+    static func codex(root: URL, app: URL, skipLimitsFor active: CodexIdentity? = nil) -> Usage {
+        var result = Usage()
+        do {
+            let server = CodexServer(root: root, app: app)
+            defer { server.stop() }
+            try server.start(timeout: 15)
+            let reading = try server.identity(home: root)
+            guard let identity = reading.identity else { return Usage(signedOut: true) }
+            result.codexIdentity = identity
+            result.email = identity.email
+            result.plan = reading.plan
+            if identity == active { return result }
+            let usage = try server.request("account/rateLimits/read")
+            if let limits = usage["rateLimits"] as? [String:Any] { result.updateCodex(limits) }
+        } catch { return result }
+        return result
+    }
+}
+
+enum UsageWindow: String, CaseIterable {
+    case short, weekly
+
+    var title: String { self == .short ? "Five-hour" : "Weekly" }
+    var abbreviation: String { self == .short ? "5h" : "7d" }
+    private var duration: TimeInterval { self == .short ? 5 * 3600 : 7 * 86400 }
+
+    func averageRemaining(in snapshots: [Usage], at now: Date) -> Double? {
+        let readings = snapshots.compactMap { snapshot -> Int? in
+            guard !snapshot.signedOut, let limit = self == .short ? snapshot.short : snapshot.weekly,
+                  let expires = limit.reset ?? snapshot.sampled?.addingTimeInterval(duration), expires > now
+            else { return nil }
+            return 100 - limit.used
+        }
+        guard !readings.isEmpty else { return nil }
+        return Double(readings.reduce(0, +)) / Double(readings.count)
+    }
+}
+
+enum LowUsageReminder {
+    static let threshold = 20
+
+    static func isLow(_ remaining: Double) -> Bool {
+        remaining <= Double(threshold)
+    }
+}
+
+// One bundled app-server per operation. Only the server handles OAuth state,
+// the loopback callback and credential storage in its own CODEX_HOME.
+final class CodexServer {
+    private let process: Process
+    private let output = Pipe(), input = Pipe()
+    private var buffer = Data()
+    private var sequence = 0
+
+    init(root: URL, app: URL, process: Process = Process()) {
+        self.process = process
         process.executableURL = app.appendingPathComponent("Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
         process.arguments = ["app-server"]
         process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
@@ -84,50 +130,111 @@ struct Usage {
             env.removeValue(forKey: key)
         }
         env["CODEX_HOME"] = root.path
+        env.removeValue(forKey: "CODEX_SQLITE_HOME")
         process.environment = env
-        let output = Pipe(), input = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = input
-        var result = Usage()
-        do {
-            try process.run()
-            defer { if process.isRunning { process.terminate() } }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
-                if process.isRunning { process.terminate() }
+    }
+
+    func identity(home: URL) throws -> (identity: CodexIdentity?, plan: String?) {
+        let payload = try request("account/read", params: ["refreshToken": false])
+        if payload["account"] is NSNull { return (nil, nil) }
+        guard let account = payload["account"] as? [String:Any],
+              let email = account["email"] as? String, !email.isEmpty,
+              let data = try CodexSwitch.login(at: home) else {
+            throw DesktopFailure("Codex couldn’t confirm a file-based ChatGPT account.")
+        }
+        let workspace = try CodexSwitch.workspaceID(data)
+        let routing = payload["workspaceRouting"] as? [String:Any]
+        let ids = [account["accountId"], account["accountID"], account["chatgptAccountId"],
+                   routing?["chatgptAccountId"]].compactMap { $0 as? String }
+        guard ids.allSatisfy({ $0 == workspace }) else {
+            throw DesktopFailure("Codex returned a different workspace. Refresh and retry.")
+        }
+        return (CodexIdentity(email: email, workspace: workspace), account["planType"] as? String)
+    }
+
+    func stop() {
+        if process.isRunning { process.terminate() }
+    }
+
+    func start(timeout: TimeInterval) throws {
+        try process.run()
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak process] in
+            if let process, process.isRunning { process.terminate() }
+        }
+        _ = try request("initialize", params: ["clientInfo": ["name": "switchin", "version": "1"]])
+        try send(["method": "initialized"])
+    }
+
+    private func send(_ message: [String:Any]) throws {
+        var data = try JSONSerialization.data(withJSONObject: message)
+        data.append(10)
+        try input.fileHandleForWriting.write(contentsOf: data)
+    }
+
+    private func receive() throws -> [String:Any] {
+        while buffer.firstIndex(of: 10) == nil {
+            let data = output.fileHandleForReading.availableData
+            guard !data.isEmpty, buffer.count + data.count <= 4_194_304 else {
+                throw DesktopFailure("Codex stopped responding. Try again.")
             }
-            let requests = [
-                #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"switchin","version":"1"}}}"#,
-                #"{"id":2,"method":"account/read","params":{"refreshToken":false}}"#,
-                #"{"id":3,"method":"account/rateLimits/read","params":{}}"#
-            ]
-            var buffer = Data()
-            for (index, request) in requests.enumerated() {
-                try input.fileHandleForWriting.write(contentsOf: Data((request + "\n").utf8))
-                while true {
-                    if let newline = buffer.firstIndex(of: 10) {
-                        let line = buffer.prefix(upTo: newline)
-                        buffer.removeSubrange(...newline)
-                        guard let message = try JSONSerialization.jsonObject(with: line) as? [String:Any],
-                              message["id"] as? Int == index + 1 else { continue }
-                        guard let payload = message["result"] as? [String:Any] else { return result }
-                        if index == 1 {
-                            if payload["account"] is NSNull { return Usage(signedOut: true) }
-                            guard let account = payload["account"] as? [String:Any] else { return result }
-                            result.email = account["email"] as? String
-                            result.plan = account["planType"] as? String
-                        }
-                        if let limits = payload["rateLimits"] as? [String:Any] {
-                            result.updateCodex(limits)
-                        }
-                        break
-                    }
-                    let data = output.fileHandleForReading.availableData
-                    guard !data.isEmpty else { return result }
-                    buffer.append(data)
-                }
+            buffer.append(data)
+        }
+        let line = buffer.prefix { $0 != 10 }
+        buffer.removeFirst(line.count + 1)
+        guard let message = try JSONSerialization.jsonObject(with: line) as? [String:Any]
+        else { throw DesktopFailure("Unexpected Codex response.") }
+        return message
+    }
+
+    func request(_ method: String, params: [String:Any] = [:]) throws -> [String:Any] {
+        sequence += 1
+        try send(["id": sequence, "method": method, "params": params])
+        while true {
+            let message = try receive()
+            guard message["id"] as? Int == sequence else { continue }
+            guard let result = message["result"] as? [String:Any] else {
+                throw DesktopFailure("Codex couldn’t complete the request. Check for another sign-in and retry.")
             }
-        } catch { return result }
-        return result
+            return result
+        }
+    }
+
+    static func loginURL(_ value: String) -> URL? {
+        guard let url = URL(string: value), url.scheme == "https",
+              let host = url.host, ["auth.openai.com", "chatgpt.com"].contains(host),
+              url.user == nil, url.password == nil, url.port == nil else { return nil }
+        return url
+    }
+
+    static func completion(_ message: [String:Any], loginID: String) -> Bool? {
+        guard message["method"] as? String == "account/login/completed",
+              let params = message["params"] as? [String:Any],
+              params["loginId"] as? String == loginID else { return nil }
+        return params["success"] as? Bool ?? false
+    }
+
+    func signIn(open: (URL) -> Bool) throws {
+        try start(timeout: 300)
+        let current = try request("account/read", params: ["refreshToken": false])
+        guard current["account"] is NSNull else {
+            throw DesktopFailure("This Codex folder is already signed in. Existing sign-in preserved.")
+        }
+        let result = try request("account/login/start", params: ["type": "chatgpt"])
+        guard result["type"] as? String == "chatgpt",
+              let id = result["loginId"] as? String, !id.isEmpty,
+              let address = result["authUrl"] as? String, let url = Self.loginURL(address) else {
+            throw DesktopFailure("Codex did not return a trusted browser sign-in link.")
+        }
+        guard open(url) else {
+            throw DesktopFailure("Couldn’t open the default browser.")
+        }
+        while true {
+            guard let success = Self.completion(try receive(), loginID: id) else { continue }
+            guard success else { throw DesktopFailure("Codex sign-in was cancelled or expired.") }
+            return
+        }
     }
 }
