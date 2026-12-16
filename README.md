@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://buymeacoffee.com/nct0804">
-    <img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=000000">
+    <img alt="Buy Me a Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png">
   </a>
 </p>
 
