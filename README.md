@@ -6,6 +6,17 @@
 <p align="center"><strong>Start a task in Claude. Carry it forward in Codex. Or go the other way.</strong></p>
 <p align="center">A macOS workspace for AI agents, with cross-agent handoffs, saved accounts, and usage in one menu.</p>
 
+<p align="center">
+  <a href="#install-on-macos">Install on macOS</a>
+  · <a href="docs/guide.md">User guide</a>
+</p>
+
+<p align="center">
+  <a href="https://buymeacoffee.com/nct0804">
+    <img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=000000">
+  </a>
+</p>
+
 <img src="docs/handoff.png" alt="Claude and Codex can hand off in either direction. Switchin’ carries recent excerpts into a draft in the same workspace. You review and send it, and Switchin’ links both conversations as one task.">
 
 <p align="center">
