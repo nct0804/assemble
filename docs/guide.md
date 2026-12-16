@@ -53,6 +53,41 @@ Cancel stops waiting and does not add a card. Pending or cancelled sign-in folde
 
 **Remove from Switchin’** drops the profile from the list and clears its cached Claude readings. It leaves windows, files and sign-ins intact. Sign out in the client first if needed.
 
+## Update and uninstall
+
+### Update a source installation
+
+1. Finish active work and choose **Settings → Quit Switchin’**.
+2. In your existing checkout, run the commands below. If Git reports local changes or a branch conflict, preserve your work and resolve it before rebuilding.
+3. If prompted after rebuilding, approve the new build under **System Settings → Privacy & Security → Accessibility** for Claude sync.
+
+```sh
+git pull --ff-only
+sh build-macos.sh
+open .build/Switchin.app
+```
+
+For a first installation, follow [Install on macOS](../README.md#install-on-macos).
+
+### Remove the app and keep your profiles
+
+1. In Switchin’, choose **Settings → Quit Switchin’**. If it is unresponsive, quit it from Activity Monitor.
+2. In Finder, move `.build/Switchin.app` inside your checkout to Trash. If you copied the app to Applications, remove that copy too. If you no longer want the source or build output, move the checkout to Trash after saving any local changes.
+3. In **System Settings → Privacy & Security → Accessibility**, remove the Switchin’ entry if you granted access. In **System Settings → Notifications**, turn off Switchin’ notifications if you enabled them.
+
+Saved profiles, task links and preferences stay on your Mac for a future reinstall.
+
+### Optional full cleanup
+
+Quit Switchin’ and any Desktop windows opened under a Switchin’ profile first. Save anything you want to keep. This step removes saved profile sign-ins, app-managed data and task links.
+
+- In Finder, choose **Go → Go to Folder**, open `~/Library/Application Support/`, and move only the **Switchin** folder to Trash.
+- In Terminal, clear the app’s settings with `defaults delete local.switchin.prototype`. If macOS says the domain does not exist, there are no settings to clear for that identifier.
+- Keep provider files such as `~/.codex` and `~/.claude/projects`. Claude profiles can link to the shared projects folder. Remove the Switchin folder itself without following a profile’s projects link.
+- Codex retains the last selected login in its default configuration. To change it, sign in with the intended account directly in Codex.
+
+Apple’s Command Line Tools, Git, Codex and Claude are separate installs. Keep them if you use them elsewhere.
+
 ## Development
 
 The build uses `SWITCHIN_SIGN_IDENTITY` when set, or the only valid Apple Development identity when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Switchin’ checks silently for approval for five minutes after a blocked Claude sync. Use **Open and sync** to retry a full sync later.

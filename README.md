@@ -40,4 +40,6 @@ open .build/Switchin.app
 
 Builds run locally from source. Codex switching also changes the default CLI login. Claude profiles share local Claude Code project data. See the [user and developer guide](docs/guide.md) for storage, permissions, troubleshooting, and tests.
 
+To update or uninstall, including optional removal of saved profiles and permissions, follow the [update and uninstall guide](docs/guide.md#update-and-uninstall).
+
 [Support development on Buy Me a Coffee](https://buymeacoffee.com/nct0804)
