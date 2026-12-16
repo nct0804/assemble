@@ -32,6 +32,9 @@ _Avoid_: Project history
 A conversation with an AI agent in a particular client.
 _Avoid_: Task, handoff
 
+**Native resume**:
+Reopening the same conversation in the client that owns the session, with its existing history.
+
 **Handoff**:
 A record of a task’s goal, progress, verification results, and remaining work that another session can use to continue.
 _Avoid_: Session, transcript

@@ -10,7 +10,20 @@
 
 - **Know when you’re running low.** See five-hour and weekly usage, reset times and optional low-usage notifications before you start another task.
 - **Switch accounts without hunting through settings.** Open a saved account from the menu bar and see which one is active.
-- **Pick up local work.** Open the Sessions tab to find a Codex or Claude Code conversation by workspace and resume it through its original CLI.
+- **Pick up local work.** Open the Sessions tab to find a Codex or Claude Code conversation by workspace and resume it in Desktop or Terminal.
+
+## Current stage
+
+Switchin’ is a macOS prototype you build from source. Account switching, usage monitoring, local session resume and manual Codex ↔ Claude handoffs are implemented. Automatic checkpoints, cross-client project memory and incremental updates to an existing destination conversation are design work.
+
+| Workflow | What works today | Boundaries |
+| --- | --- | --- |
+| Account switching | Reopen a saved account from the menu bar and confirm before a client restart | Codex also changes the default CLI sign-in. Claude uses separate Desktop profiles. |
+| Usage monitoring | View usage, reset times and optional low-usage alerts | Claude background usage relies on local samples. Estimated reset times are labeled. |
+| Session discovery and resume | Browse local project sessions, including compressed Codex sessions when the bundled server can list them | Cloud chat and background agent runs are outside discovery. |
+| Cross-client handoff | Prepare a draft with recent excerpts in the same workspace and link the resulting sessions into one task | Review and send the draft yourself. Keep the task reference line for linking. |
+
+See the [handoff design](docs/adr/0001-portable-task-handoffs.md), [task linking rules](docs/adr/0009-link-sessions-into-tasks.md) and [session discovery rules](docs/adr/0010-list-local-main-sessions.md).
 
 ## Client support
 
@@ -27,7 +40,7 @@
 </p>
 
 **Prototype · macOS · SwiftUI and AppKit**
-The screenshots use fictional accounts. The in-app Antigravity and OpenCode tabs show roadmap status. The app opens desktop profiles. Automatic task handoffs and shared memory are still [design proposals](docs/adr/).
+The screenshots use fictional accounts. The app lists Antigravity and OpenCode as planned integrations. The app opens desktop profiles. Automatic checkpoints, richer handoffs and shared memory are still [design proposals](docs/adr/).
 
 ## Build and run
 
@@ -56,9 +69,23 @@ open .build/Switchin.app
 
 Open **Sessions** to see local Codex and Claude Code conversations from the default, configured and saved profile stores. Switchin’ scans when the tab opens and refreshes it while visible. Shared stores appear once. The list excludes Codex Guardian reviews and subagent runs, plus Claude Code subprocess sessions. Sessions with the same workspace path appear under the same project, and each conversation keeps its own session ID.
 
+Codex compresses conversations it has not used for a while. Switchin’ asks the Codex server bundled with Codex Desktop to read them on this Mac, so they stay in the list and can be continued like any other session. Without Codex Desktop, those older sessions are not listed.
+
+Switchin’ works with local sessions only. ChatGPT and Claude Chat conversations are stored by each service under the signed-in account, so they do not appear in **Sessions**.
+
 **Continue** opens the exact conversation in Codex Desktop for sessions in the shared Codex store when Desktop is installed. For Claude Code, Switchin’ focuses a window already displaying the conversation or opens a matching session from the Claude Desktop account’s local history. Sessions without a verified Desktop match open in Terminal in the recorded workspace with the CLI’s sign-in. Terminal also handles other Codex stores. Cloud-only sessions and Claude Chat conversations are outside local discovery.
 
-Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Switchin’ keeps the index in memory while Sessions is open. It leaves transcripts and provider-managed memory at their existing locations.
+Sessions started without choosing a folder are listed together under **No project**.
+
+Expand a project in **Sessions**, then click **Open in Codex** or **Open in Claude** beside a conversation. Switchin’ reads the local transcript, preloads recent conversation text in the original workspace, and keeps the source app running. Send the prepared prompt in the destination app. Claude Desktop also asks you to confirm the workspace. Finish or stop any other session still editing the same workspace before sending. A deleted workspace is marked unavailable in Sessions.
+
+If the agent is in the middle of a turn, **Continue** and **Open in Codex / Claude** wait for that turn to end and then open automatically. The row shows where the session will open, and **Cancel** stops waiting. Quitting Switchin’ also cancels the wait. If Switchin’ can no longer confirm that the turn ended, it opens nothing and tells you. When activity can’t be determined at the start, it continues right away.
+
+Sessions connected by a handoff belong to the same task and show a link icon with the other agent. The prepared prompt ends with a reference line that lets Switchin’ recognize the new session, so keep that line when you edit the prompt.
+
+An account switch that needs to restart Codex or Claude asks first. Cancel if you need to finish or stop active work in that app.
+
+Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Switchin’ keeps the index in memory while Sessions is open. Links between sessions of one task are saved in `~/Library/Application Support/Switchin/tasks.json` as IDs, dates and the project path, without titles or messages. It leaves transcripts and provider-managed memory at their existing locations.
 
 ## Reading usage
 
@@ -85,11 +112,13 @@ If Switchin’ helps you stay on top of usage limits or get back to a coding ses
 
 The build uses `SWITCHIN_SIGN_IDENTITY` when set, or the only valid Apple Development identity when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Switchin’ checks silently for approval for five minutes after a blocked Claude sync. Use **Open and sync** to retry a full sync later.
 
-After building, run the offline checks for usage parsing, reset times and profile configuration.
+After building, run the offline checks for usage and reset times, profile isolation, session discovery and resume routing, compressed Codex transcripts, turn detection and task linking. Live signed-in switching and handoff acceptance require manual checks with the desktop clients.
 
 ```sh
 swiftc -D TESTING -module-cache-path .build/modules \
-  Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift DesktopTests.swift \
+  Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift \
+  Sessions.swift SessionsView.swift SessionActivity.swift CompressedSessions.swift Tasks.swift \
+  DesktopTests.swift ActivityTests.swift TaskTests.swift CompressedTests.swift \
   -o .build/DesktopTests
 .build/DesktopTests
 ```

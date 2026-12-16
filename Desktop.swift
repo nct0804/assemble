@@ -193,12 +193,12 @@ struct ClaudeWorkspace {
         let desktop: URL
         let scope: String
 
-        func sessionTitles() -> [(id: UUID, workspace: String, title: String)] {
+        func sessionMetadata() -> [(id: UUID, workspace: String, origin: String, title: String)] {
             guard let directory = try? folder(create: false),
                   let entries = try? ClaudeWorkspace.entries(in: directory) else { return [] }
             return entries.compactMap { entry in
                 guard let id = UUID(uuidString: entry.cliSessionId) else { return nil }
-                return (id, entry.cwd, entry.title)
+                return (id, entry.cwd, entry.originCwd, entry.title)
             }
         }
 
@@ -438,6 +438,7 @@ struct DesktopTarget {
                          replacing: [NSRunningApplication] = [],
                          beforeLaunch: (() throws -> Void)? = nil,
                          forceRestart: Bool = false,
+                         confirmRestart: Bool = false,
                          completion: @escaping (Result<NSRunningApplication, Error>) -> Void) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: client.bundleID)
         else { completion(.failure(DesktopFailure("Install the desktop app first."))); return }
@@ -446,6 +447,17 @@ struct DesktopTarget {
             let existing = !forceRestart ? running.first { owns($0, client: client, data: data) } : nil
             Task { @MainActor in
                 let exiting = replacing.filter { $0.bundleIdentifier == client.bundleID && $0 != existing }
+                if confirmRestart && exiting.contains(where: { !$0.isTerminated }) {
+                    let alert = NSAlert()
+                    alert.messageText = "Switching accounts will restart \(client.title)"
+                    alert.informativeText = "Finish or stop any running work in \(client.title) before switching."
+                    alert.addButton(withTitle: "Cancel")
+                    alert.addButton(withTitle: "Switch account")
+                    guard alert.runModal() == .alertSecondButtonReturn else {
+                        completion(.failure(CancellationError()))
+                        return
+                    }
+                }
                 for app in exiting where !app.isTerminated {
                     guard app.terminate() || app.isTerminated else {
                         completion(.failure(DesktopFailure("Couldn’t quit \(client.title). Your sign-in is unchanged.")))

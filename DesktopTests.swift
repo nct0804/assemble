@@ -217,6 +217,11 @@ struct DesktopTests {
                                                  attributes: [.posixPermissions: 0o700])
         let now = Date(timeIntervalSince1970: 10000)
         try! testSessionDiscovery(at: root.appendingPathComponent("session-discovery"))
+        try! MainActor.assumeIsolated {
+            try ActivityTests.run(at: root.appendingPathComponent("activity"))
+            try TaskTests.run(at: root.appendingPathComponent("tasks"))
+            try CompressedTests.run(at: root.appendingPathComponent("compressed"))
+        }
         precondition(Limit(101) == nil && Limit(-1) == nil)
         precondition(ClaudeNavigation.isAccountButton(role: "AXPopUpButton", labels: ["Test User Pro"]))
         precondition(!ClaudeNavigation.isAccountButton(role: "AXPopUpButton", labels: ["More options for Pro"]))
@@ -485,7 +490,9 @@ struct DesktopTests {
 
         func writeCodex(_ id: UUID, workspace: URL, store: String) throws {
             let file = codex.directory.appendingPathComponent(store + "/rollout-2026-01-01-" + id.uuidString + ".jsonl")
-            try write([["type":"session_meta", "payload":["id":id.uuidString, "cwd":workspace.path]]], to: file)
+            try write([["type":"session_meta", "payload":["id":id.uuidString, "cwd":workspace.path]],
+                       ["type":"event_msg", "payload":["type":"item_completed", "item":[
+                        "type":"UserMessage", "content":[["type":"Text", "text":"Check C++ & Swift"]]]]]], to: file)
         }
 
         try writeCodex(codexID, workspace: workspace, store: "sessions/2026/01/01")
@@ -521,6 +528,51 @@ struct DesktopTests {
         let worktreeSession = LocalSession(uuid: claudeID, home: claude, file: alias, workspace: worktree,
                                            title: nil, updated: Date(), ambiguous: false)
         precondition(worktreeSession.project.path == workspace.path && worktreeSession.workspace == worktree)
+        precondition(!worktreeSession.workspaceAvailable)
+        for task in tasks {
+            let destination: Client = task.home.client == .codex ? .claude : .codex
+            let link = try SessionDiscovery.handoffLink(for: task, to: destination)
+            let components = URLComponents(url: link, resolvingAgainstBaseURL: false)!
+            let query = Dictionary(uniqueKeysWithValues: components.queryItems!.map { ($0.name, $0.value!) })
+            precondition(components.scheme == destination.rawValue && components.path == "/new")
+            precondition(query[destination == .codex ? "path" : "folder"] == workspace.path)
+            let prompt = query[destination == .codex ? "prompt" : "q"]!
+            precondition(prompt.contains(task.home.client == .codex ? "Check C++ & Swift" : "Review migrations"))
+            precondition(!prompt.contains("Worktree setup"))
+            if task.home.client == .codex { precondition(link.absoluteString.contains("C%2B%2B")) }
+        }
+        try fm.createDirectory(at: worktree, withIntermediateDirectories: true)
+        let deletedID = UUID()
+        let deletedTranscript = claude.directory.appendingPathComponent("projects/encoded/\(deletedID).jsonl")
+        try write([["type":"user", "sessionId":deletedID.uuidString, "cwd":worktree.path,
+                    "message":["content":"Continue this worktree task"]]], to: deletedTranscript)
+        let deletedSession = SessionDiscovery.read(deletedTranscript, in: claude, includeTitle: false)!
+        try fm.removeItem(at: worktree)
+        do {
+            _ = try SessionDiscovery.handoffLink(for: deletedSession, to: .codex)
+            preconditionFailure("A missing worktree must block handoff even if its transcript survives.")
+        } catch {
+            precondition(error.localizedDescription.contains("workspace is unavailable"))
+        }
+        let replacement = worktree.deletingLastPathComponent().appendingPathComponent("replacement", isDirectory: true)
+        try fm.createDirectory(at: replacement, withIntermediateDirectories: false)
+        precondition(SessionDiscovery.relocatedWorktree(for: deletedSession, candidates: [
+            (replacement.path, sameName.path)
+        ]) == nil)
+        var relocatedSession = deletedSession
+        relocatedSession.relocatedWorkspace = SessionDiscovery.relocatedWorktree(for: deletedSession, candidates: [
+            (worktree.path, workspace.path), (replacement.path, workspace.path)
+        ])
+        let replacementPath = deletedSession.workspace.deletingLastPathComponent().appendingPathComponent("replacement").path
+        precondition(relocatedSession.workspaceAvailable && relocatedSession.workingDirectory.path == replacementPath)
+        let relocatedLink = try SessionDiscovery.handoffLink(for: relocatedSession, to: .codex)
+        precondition(URLComponents(url: relocatedLink, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "path" })?.value == replacementPath)
+        let secondReplacement = replacement.deletingLastPathComponent().appendingPathComponent("another")
+        try fm.createDirectory(at: secondReplacement, withIntermediateDirectories: false)
+        precondition(SessionDiscovery.relocatedWorktree(for: deletedSession, candidates: [
+            (replacement.path, workspace.path), (secondReplacement.path, workspace.path)
+        ]) == nil)
         precondition(result.sessions.first { $0.uuid == otherID }?.workspace.path == sameName.path)
         let hidden = SessionDiscovery.scan(homes: homes, includeTitles: false)
         precondition(hidden.sessions.allSatisfy { $0.title == nil })
@@ -549,7 +601,7 @@ struct DesktopTests {
         try writeCodex(codexID, workspace: sameName, store: "sessions/duplicate")
         let duplicates = SessionDiscovery.scan(homes: homes, includeTitles: false).sessions.filter { $0.uuid == codexID }
         precondition(duplicates.count == 2 && duplicates.allSatisfy(\.ambiguous))
-        print("Session discovery, workspace grouping, shared stores, privacy and exact resume command passed")
+        print("Session discovery, exact resume, Desktop handoff links and deleted worktree checks passed")
     }
 
 }

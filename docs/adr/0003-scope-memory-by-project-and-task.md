@@ -4,7 +4,7 @@ Personal preferences follow the user across all enabled agents and accounts. A p
 
 Users need project decisions to follow them across agents and accounts, even when starting a new task. Every enabled session for a project receives the same project memory. Only sessions continuing a particular task receive that task’s history and checkpoints.
 
-Capture established project facts automatically. Ask the user to confirm uncertain project decisions before sharing them across tasks. A task branch inherits context through the selected checkpoint. Restoring source files requires a separate explicit action.
+Capture established project facts automatically. Ask the user to confirm uncertain project decisions before sharing them across tasks. A task branch inherits context through the selected checkpoint. An explicit restore action is required to change existing source files. Continuation can recover a verified missing worktree in a separate directory under [the worktree recovery decision](0002-checkpoint-during-each-turn.md).
 
 ## Acceptance scenario
 

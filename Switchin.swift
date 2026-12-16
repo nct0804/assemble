@@ -29,6 +29,8 @@ func activeInstance<T: Equatable>(running: [T], foreground: T?, previous: T?) ->
 final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNotificationCenterDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let sync = ClaudeSync()
+    @MainActor lazy var queue = ContinuationQueue()
+    @MainActor lazy var tasks = TaskStore()
     private let popover = NSPopover()
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var activeIDs: [Client:String] = [:]
@@ -411,6 +413,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
             let target = account.profile.map { DesktopTarget(client: .claude, directory: $0.directory) }
             DesktopTarget.activate(client: .claude, data: account.folder, environment: target?.environment,
                                    replacing: managed, beforeLaunch: prepare, forceRestart: restart != nil,
+                                   confirmRestart: restart == nil,
                                    completion: finish)
         }
     }
@@ -458,7 +461,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
                 }
             }
             DesktopTarget.activate(client: .codex, data: desktop.folder, replacing: running,
-                                   beforeLaunch: prepare, forceRestart: change != nil) { result in
+                                   beforeLaunch: prepare, forceRestart: change != nil, confirmRestart: true) { result in
                 Task { @MainActor in
                     switch result {
                     case .success(let app):

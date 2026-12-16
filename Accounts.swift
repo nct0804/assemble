@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct DesktopAccount: Identifiable {
@@ -18,6 +19,171 @@ struct DesktopAccount: Identifiable {
     }
 }
 
+// One visual language for the popover: 4-point spacing, light surfaces with a hairline
+// edge, the system accent for selection, teal for usage, orange or red only as a warning.
+enum Look {
+    static let radius: CGFloat = 10
+    static let listHeight: CGFloat = 400
+    static let margin: CGFloat = 16
+}
+
+// Scrolls inside the popover's outer margin, so the scroll bar never covers or shifts content.
+struct MarginScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            content.padding(.horizontal, Look.margin).background(OverlayScroller())
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, -Look.margin)
+    }
+}
+
+// With a mouse attached, macOS reserves a fixed strip for the scroll bar and pushes content off center.
+private struct OverlayScroller: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let scroll = self?.enclosingScrollView, scroll.scrollerStyle != .overlay else { return }
+                scroll.scrollerStyle = .overlay
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) { view.apply() }
+}
+
+private struct Panel: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
+    let selected: Bool
+    let hovered: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Look.radius, style: .continuous)
+        let tint = selected ? Color.accentColor : Color.primary
+        let edge = contrast == .increased ? (selected ? 1 : 0.5) : selected ? 0.55 : hovered ? 0.18 : 0.09
+        content
+            .background(tint.opacity(selected ? (hovered ? 0.22 : 0.15) : (hovered ? 0.08 : 0)), in: shape)
+            .background(.background.opacity(0.65), in: shape)
+            .overlay { shape.strokeBorder(tint.opacity(edge)).allowsHitTesting(false) }
+    }
+}
+
+extension View {
+    func panel(selected: Bool = false, hovered: Bool = false) -> some View {
+        modifier(Panel(selected: selected, hovered: hovered))
+    }
+
+    func settingRow() -> some View {
+        padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 36)
+    }
+}
+
+// A card or tile that is itself the button.
+struct PanelButtonStyle: ButtonStyle {
+    var selected = false
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .panel(selected: selected, hovered: hovered || configuration.isPressed)
+            .onHover { hovered = $0 }
+    }
+}
+
+// A list row that only shows a surface while the pointer is over it.
+struct HoverRowStyle: ButtonStyle {
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(.primary.opacity(configuration.isPressed ? 0.1 : hovered ? 0.06 : 0),
+                        in: RoundedRectangle(cornerRadius: Look.radius, style: .continuous))
+            .onHover { hovered = $0 }
+    }
+}
+
+struct QuietButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(hovered && enabled ? .primary : .secondary)
+            .opacity(!enabled ? 0.5 : configuration.isPressed ? 0.7 : 1)
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+    }
+}
+
+struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            configuration.icon.imageScale(.small)
+            configuration.title
+        }
+    }
+}
+
+struct RunningLabel: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Label {
+            Text("Running").foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: "ellipsis.circle.fill").foregroundStyle(Color.accentColor)
+                .symbolEffect(.pulse, isActive: !reduceMotion)
+        }
+        .labelStyle(CompactLabelStyle()).fixedSize()
+        .help("The agent is working on a turn").accessibilityLabel("Agent running")
+    }
+}
+
+// Wide enough for one line, the actions sit beside the message. Otherwise they go below it.
+struct Notice<Actions: View>: View {
+    let message: String
+    var isError = false
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { label.lineLimit(1); Spacer(minLength: 8); buttons }
+            VStack(alignment: .leading, spacing: 8) {
+                label.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                buttons.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(12).panel()
+    }
+
+    private var label: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if isError { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityLabel("Error") }
+            Text(message).font(.callout)
+        }
+    }
+
+    private var buttons: some View { HStack(spacing: 8) { actions }.controlSize(.small) }
+}
+
+extension Client {
+    var agentName: String { self == .codex ? "Codex" : "Claude Code" }
+}
+
+extension Date {
+    var relativeLabel: String {
+        -timeIntervalSinceNow < 60 ? "now" : formatted(.relative(presentation: .numeric, unitsStyle: .narrow))
+    }
+}
+
 struct Meter: View {
     let title: String
     let limit: Limit?
@@ -25,33 +191,28 @@ struct Meter: View {
     @AppStorage("remaining") private var remaining = false
     @AppStorage("showClock") private var showClock = true
 
+    // The local time is optional. A missing or overdue reset is always explained.
+    private var caption: String? {
+        let style = Date.FormatStyle.dateTime.weekday(.abbreviated).hour().minute()
+        let expired = (limit?.reset ?? .distantFuture) <= now
+        if expired { return "Refresh due" }
+        if let reset = limit?.reset { return showClock ? "Resets \(reset.formatted(style))" : nil }
+        if let estimate = limit?.estimatedReset, estimate > now { return showClock ? "Est. \(estimate.formatted(style))" : nil }
+        return limit?.inactive == true ? "Starts on first message" : "Reset unavailable"
+    }
+
     var body: some View {
         let expired = (limit?.reset ?? .distantFuture) <= now
         let used = expired ? nil : limit?.used
         let percent = used.map { remaining ? 100 - $0 : $0 }
-        let color: Color = (used ?? 0) >= 90 ? .red : (used ?? 0) >= 70 ? .orange : .teal
+        let color: Color = (used ?? 0) >= 90 ? .red.opacity(0.8) : (used ?? 0) >= 70 ? .orange.opacity(0.8) : .teal
         VStack(spacing: 5) {
             HStack(spacing: 5) {
                 Text(title).fontWeight(.semibold)
-                Text(percent.map { "\($0)% " + (remaining ? "left" : "used") } ?? "—")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                if let limit, let reset = limit.reset, !expired {
-                    if showClock {
-                        Text("Resets \(reset, format: .dateTime.weekday(.abbreviated).hour().minute())")
-                            .foregroundStyle(.secondary)
-                    }
-                } else if !expired, let estimate = limit?.estimatedReset, estimate > now {
-                    if showClock {
-                        Text("Est. \(estimate, format: .dateTime.weekday(.abbreviated).hour().minute())")
-                            .foregroundStyle(.secondary)
-                    }
-                } else if limit?.inactive == true {
-                    Text("Starts on first message").foregroundStyle(.secondary)
-                } else {
-                    Text(expired ? "Refresh due" : "Reset unavailable").foregroundStyle(.secondary)
-                }
-            }.font(.system(size: 11)).monospacedDigit()
+                Text(percent.map { "\($0)% " + (remaining ? "left" : "used") } ?? "—").foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if let caption { Text(caption).foregroundStyle(.secondary) }
+            }
             if let percent {
                 GeometryReader { track in
                     Capsule().fill(.primary.opacity(0.09))
@@ -64,11 +225,12 @@ struct Meter: View {
                 .accessibilityLabel(title)
                 .accessibilityValue("\(percent) percent " + (remaining ? "remaining" : "used"))
             } else {
-                Capsule().strokeBorder(.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                Capsule().fill(.primary.opacity(0.06))
                     .frame(height: 4).accessibilityLabel("Usage unavailable")
             }
-
         }
+        .font(.caption).monospacedDigit().lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -93,7 +255,8 @@ struct AccountsView: View {
     @State private var confirmClaude = false
     @State private var error = ""
     @State private var opening: String?
-    @State private var hoveredAccountID: String?
+    @State private var sessionError = ""
+    @State private var sessionRefresh = 0
     @State private var now = Date()
     private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -107,7 +270,7 @@ struct AccountsView: View {
                 .map { "\(Int($0.rounded()))%" } ?? "—"
             return "\(window.abbreviation) \(percent)"
         }
-        return readings.joined(separator: "  ·  ")
+        return readings.joined(separator: " · ")
     }
 
     private func refreshDesktop() {
@@ -129,7 +292,7 @@ struct AccountsView: View {
         opening = account.id
         owner.openCodex(account) { failure in
             opening = nil
-            if let failure { owner.signInError = failure.localizedDescription }
+            if let failure, !(failure is CancellationError) { owner.signInError = failure.localizedDescription }
         }
     }
 
@@ -167,92 +330,92 @@ struct AccountsView: View {
                 Circle().frame(width: 6, height: 6)
                 Text("Active")
             }
-            .font(.system(size: 11, weight: .semibold, design: .rounded))
-            .foregroundStyle(colorScheme == .dark ? Color(red: 0.43, green: 0.91, blue: 0.60) : Color(red: 0.02, green: 0.43, blue: 0.25))
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.green.opacity(0.13), in: Capsule())
-            .fixedSize()
-            .help("Most recently active verified instance of this app that is still running")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(colorScheme == .dark ? Color(red: 0.43, green: 0.91, blue: 0.60) : Color(red: 0.02, green: 0.43, blue: 0.25))
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(.green.opacity(0.13), in: Capsule())
+                .fixedSize()
+                .help("Most recently active verified instance of this app that is still running")
         }
+    }
+
+    private var busy: Bool {
+        opening != nil || owner.switchingCodex || owner.switchingClaude || owner.adding == client
     }
 
     private func card(_ account: DesktopAccount) -> some View {
         let data = owner.usage[account.id] ?? Usage()
         let isSelected = account.client == .codex ? owner.activeIDs[.codex] == account.id
             : account.id == (owner.selected[account.client.rawValue] ?? owner.activeIDs[account.client])
-        let isHovered = hoveredAccountID == account.id
-        let shape = RoundedRectangle(cornerRadius: 14)
-        let highlight = isSelected ? Color.accentColor : Color.primary
         return Button { open(account) } label: {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(email(account))
-                        .font(.system(size: 14, weight: .semibold))
+                        .fontWeight(.semibold)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    status(account)
                     if opening == account.id {
-                        ProgressView().controlSize(.small)
+                        ProgressView().controlSize(.mini).accessibilityLabel("Opening")
+                    } else {
+                        status(account)
                     }
                 }
                 if data.isFreePlan {
-                    HStack(spacing: 6) {
-                        Text("Free").fontWeight(.semibold)
+                    HStack(spacing: 4) {
+                        Text("Free")
                         if let status = data.freeStatus {
-                            Text(status.label).foregroundStyle(status.state == .limited ? Color.orange : Color.secondary)
+                            Text("·").accessibilityHidden(true)
+                            if status.state == .limited {
+                                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                                Text(status.label).foregroundStyle(.primary)
+                            } else {
+                                Text(status.label)
+                            }
                             Spacer()
-                            Text(status.checked, format: .dateTime.hour().minute()).foregroundStyle(.secondary)
+                            Text("Checked \(status.checked, format: .dateTime.hour().minute())")
                         }
-                    }.font(.caption)
+                    }.font(.caption).foregroundStyle(.secondary)
                 }
-                if !data.isFreePlan || (account.client == .codex && (data.short != nil || data.weekly != nil)) {
-                    Meter(title: "5 hours", limit: data.short, now: now)
-                    Meter(title: "Weekly", limit: data.weekly, now: now)
+                if !data.signedOut, !data.isFreePlan || (account.client == .codex && (data.short != nil || data.weekly != nil)) {
+                    VStack(spacing: 12) {
+                        Meter(title: "5 hours", limit: data.short, now: now)
+                        Meter(title: "Weekly", limit: data.weekly, now: now)
+                    }
                 }
             }
-            .padding(14)
-            .contentShape(Rectangle())
+            .padding(12)
         }
-        .buttonStyle(.plain)
-        .disabled(opening != nil || owner.switchingCodex || owner.switchingClaude || owner.adding == client)
+        .buttonStyle(PanelButtonStyle(selected: isSelected))
+        .disabled(busy)
         .help("Open " + email(account))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .background(highlight.opacity(isSelected ? (isHovered ? 0.22 : 0.15) : (isHovered ? 0.08 : 0)), in: shape)
-        .background(.background.opacity(0.65), in: shape)
-        .overlay {
-            shape.strokeBorder(highlight.opacity(isSelected ? 0.55 : (isHovered ? 0.18 : 0.07)))
-                .allowsHitTesting(false)
-        }
-        .contentShape(shape)
-        .onHover { inside in
-            if inside {
-                hoveredAccountID = account.id
-            } else if hoveredAccountID == account.id {
-                hoveredAccountID = nil
-            }
-        }
-        .onDisappear {
-            if hoveredAccountID == account.id { hoveredAccountID = nil }
-        }
     }
 
     private var header: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mint).accessibilityHidden(true)
-            Text("Switchin’").font(.system(size: 19, weight: .bold, design: .rounded))
+            Text("Switchin’").font(.system(.title3, design: .rounded, weight: .bold))
             Spacer()
             if section == .accounts {
-                Button { refreshDesktop() } label: {
-                    if owner.refreshingUsage {
-                        ProgressView().controlSize(.small).frame(width: 24, height: 24)
-                    } else {
-                        Image(systemName: "arrow.clockwise").frame(width: 24, height: 24)
-                    }
-                }.help("Refresh usage")
+                refreshButton("Refresh usage", running: owner.refreshingUsage) { refreshDesktop() }
                     .disabled((client == .claude && sync.running) || owner.refreshingUsage).accessibilityLabel("Refresh")
+            } else if section == .sessions && discoverSessions {
+                refreshButton("Refresh sessions") {
+                    sessionError = ""
+                    sessionRefresh += 1
+                }.accessibilityLabel("Refresh sessions")
             }
-        }.buttonStyle(.plain)
+        }.frame(height: 24)
+    }
+
+    private func refreshButton(_ help: String, running: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Group {
+                if running { ProgressView().controlSize(.small) }
+                else { Image(systemName: "arrow.clockwise") }
+            }.frame(width: 24, height: 24)
+        }.buttonStyle(QuietButtonStyle()).help(help)
     }
 
     private var dashboard: some View {
@@ -261,21 +424,14 @@ struct AccountsView: View {
                 ForEach(Client.allCases, id: \.self) { provider in
                     let isSelected = client == provider
                     Button { client = provider } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(provider.title).font(.callout.weight(.semibold))
-                            Text(allowanceSummary(provider)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(provider.title).fontWeight(.semibold)
+                            Text(allowanceSummary(provider) + " left").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(isSelected ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.04),
-                                    in: RoundedRectangle(cornerRadius: 9))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 9)
-                                .strokeBorder(isSelected ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.08))
-                        }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PanelButtonStyle(selected: isSelected))
                     .accessibilityLabel(provider.title)
                     .accessibilityValue(allowanceSummary(provider) + " average remaining")
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -289,9 +445,7 @@ struct AccountsView: View {
     private var accountList: some View {
         VStack(spacing: 12) {
             if client == .claude && !sync.message.isEmpty {
-                HStack {
-                    Text(sync.message).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
+                Notice(message: sync.message) {
                     if sync.needsPermission {
                         Button("Settings") {
                             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
@@ -305,98 +459,136 @@ struct AccountsView: View {
                     Button(sync.running ? "Stop" : "Dismiss") { sync.cancel() }
                 }
             }
-            let cards = VStack(spacing: 9) {
-                ForEach(accounts) { account in card(account) }
+            MarginScroll {
+                VStack(spacing: 8) {
+                    ForEach(accounts) { account in card(account) }
+                }
             }
-            if accounts.count <= 2 {
-                cards
-            } else {
-                ScrollView { cards }.frame(height: 414)
-            }
+            .frame(maxHeight: Look.listHeight)
             if let adding = owner.adding {
-                HStack {
+                HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text(adding == .codex ? "Complete sign-in in your browser." : "Sign in when Claude reopens. Keep only that window open.")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("Cancel") { owner.cancelSignIn() }
-                }.font(.callout)
+                    Button("Cancel") { owner.cancelSignIn() }.controlSize(.small)
+                }.padding(12).panel()
             } else if confirmClaude && client == .claude {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("Finish active work first. Switchin’ will quit Claude and reopen it for sign-in. Local Code projects and transcripts are shared. Chat and cloud Projects stay separate.")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                     HStack {
-                        Button("Cancel") { confirmClaude = false }
                         Spacer()
+                        Button("Cancel") { confirmClaude = false }
                         Button("Continue in Claude") {
                             confirmClaude = false
                             owner.addAccount(.claude)
                         }.buttonStyle(.borderedProminent)
                     }
-                }
+                }.padding(12).panel()
             } else {
                 Button {
                     if client == .claude { confirmClaude = true }
                     else { owner.addAccount(.codex) }
                 } label: {
-                    Label("Add \(client.title) account", systemImage: "plus").frame(maxWidth: .infinity)
-                }.buttonStyle(.plain).font(.callout.weight(.medium)).padding(.vertical, 4).disabled(opening != nil || owner.switchingCodex || owner.switchingClaude || owner.adding == client)
+                    Label("Add \(client.title) account", systemImage: "plus").labelStyle(CompactLabelStyle())
+                        .frame(maxWidth: .infinity).padding(.vertical, 4)
+                }.buttonStyle(QuietButtonStyle()).font(.callout.weight(.medium)).disabled(busy)
             }
             if !owner.signInError.isEmpty {
-                HStack {
-                    Text(owner.signInError).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Notice(message: owner.signInError, isError: true) {
                     Button("Dismiss") { owner.signInError = "" }
                 }
             }
         }
     }
 
+    private func group(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.leading, 12).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) { rows() }.panel()
+        }
+    }
+
+    private var separator: some View { Divider().padding(.horizontal, 12) }
+
+    private func option(_ title: String, detail: String? = nil, error: String = "", isOn: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: isOn) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
+                .toggleStyle(.switch).controlSize(.mini)
+            if let detail {
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.trailing, 40)
+            }
+            if !error.isEmpty {
+                Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+        }.settingRow()
+    }
+
     private var preferences: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Picker("Account settings", selection: $client) {
-                ForEach(Client.allCases, id: \.self) { Text($0.title).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden()
-            Toggle("Mask email addresses", isOn: $mask)
-            Toggle("Show remaining allowance", isOn: $remaining)
-            Toggle("Show local reset time", isOn: $showClock)
-            Picker("Refresh while open", selection: $minutes) {
-                Text("Manual").tag(0)
-                ForEach([1,5,15,30], id: \.self) { Text("\($0) min").tag($0) }
+        VStack(alignment: .leading, spacing: 20) {
+            group("Usage") {
+                option("Show remaining allowance", isOn: $remaining)
+                separator
+                option("Show local reset time", isOn: $showClock)
+                separator
+                HStack {
+                    Text("Refresh while open")
+                    Spacer()
+                    Picker("Refresh while open", selection: $minutes) {
+                        Text("Manual").tag(0)
+                        ForEach([1,5,15,30], id: \.self) { Text("\($0) min").tag($0) }
+                    }.labelsHidden().buttonStyle(.borderless).fixedSize().padding(.trailing, -6)
+                }.settingRow()
+                separator
+                option("Remind me when usage is low",
+                       detail: "Notify when either average falls to \(LowUsageReminder.threshold)% remaining or less in Codex or Claude.",
+                       error: owner.usageReminderError,
+                       isOn: Binding(get: { owner.usageRemindersEnabled }, set: { owner.setUsageReminders($0) }))
+                    .disabled(owner.requestingNotificationPermission)
             }
-            Toggle("Remind me when usage is low", isOn: Binding(
-                get: { owner.usageRemindersEnabled }, set: { owner.setUsageReminders($0) }
-            )).disabled(owner.requestingNotificationPermission)
-            Text("Notify when either average falls to \(LowUsageReminder.threshold)% remaining or less in Codex or Claude.")
-                .font(.caption).foregroundStyle(.secondary)
-            if !owner.usageReminderError.isEmpty {
-                Text(owner.usageReminderError).font(.caption).foregroundStyle(.red)
+            group("Memory and privacy") {
+                option("Mask email addresses", isOn: $mask)
+                separator
+                option("Discover local sessions",
+                       detail: "The session list stays in memory while Sessions is open. Switchin’ saves which sessions share a task, never their titles or messages.",
+                       isOn: $discoverSessions)
+                separator
+                option("Show conversation titles and previews", isOn: $showSessionTitles).disabled(!discoverSessions)
             }
-            Divider()
-            Text("Memory and privacy").font(.headline)
-            Toggle("Discover local sessions", isOn: $discoverSessions)
-            Toggle("Show conversation titles and previews", isOn: $showSessionTitles)
-                .disabled(!discoverSessions)
-            Text("Switchin’ keeps the session list in memory while Sessions is open. Continuing a session uses its original local transcript.")
-                .font(.caption).foregroundStyle(.secondary)
-            Divider()
-            Text(client.title + " accounts").font(.headline)
             VStack(spacing: 8) {
-                ForEach(accounts) { account in
-                    Button { edit(account) } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(email(account)).fixedSize(horizontal: false, vertical: true)
-                                status(account)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                        }.padding(6).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                HStack {
+                    Text("Accounts").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.leading, 12).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Picker("Account settings", selection: $client) {
+                        ForEach(Client.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
                 }
+                VStack(spacing: 0) {
+                    ForEach(accounts) { account in
+                        if account.id != accounts.first?.id { separator }
+                        Button { edit(account) } label: {
+                            HStack(spacing: 8) {
+                                Text(email(account)).fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                status(account)
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary).accessibilityHidden(true)
+                            }
+                            .settingRow()
+                            .contentShape(Rectangle())
+                        }.buttonStyle(HoverRowStyle())
+                    }
+                }.panel()
             }
-            Divider()
-            LabeledContent("Planned integrations", value: "Antigravity, OpenCode")
-                .font(.caption).foregroundStyle(.secondary)
-            Button("Quit Switchin’") { NSApp.terminate(nil) }
+            HStack {
+                Text("Planned integrations: Antigravity, OpenCode").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Quit Switchin’") { NSApp.terminate(nil) }.controlSize(.small)
+            }.padding(.leading, 12)
         }
     }
 
@@ -424,39 +616,64 @@ struct AccountsView: View {
             switch result {
             case .success(let app):
                 owner.syncClaude(account, app: app, mode: mode)
-            case .failure(let failure): owner.signInError = failure.localizedDescription
+            case .failure(let failure):
+                if !(failure is CancellationError) { owner.signInError = failure.localizedDescription }
             }
         }
         owner.openClaude(account, completion: completion)
     }
 
-    @ViewBuilder private func editor(_ account: DesktopAccount) -> some View {
-        if removing {
-            Text("Remove \(email(account)) from Switchin’? Desktop stays signed in and its files remain on this Mac.")
-            Button("Remove account", role: .destructive) { remove(account) }
-        } else {
-            Text(email(account)).font(.headline).fixedSize(horizontal: false, vertical: true)
-            status(account)
-            if let plan = owner.usage[account.id]?.plan { Text(plan.capitalized).foregroundStyle(.secondary) }
-            if account.client == .claude {
-                Text("Automatic refresh reads local usage and visible details without opening Claude Settings.")
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Open and sync uses Accessibility to open Claude’s account menu and Usage settings. Keep the Chat sidebar visible.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Open and sync") { startSync(account, mode: .openAndSync) }.buttonStyle(.borderedProminent).disabled(sync.running || owner.switchingClaude)
+    private func note(_ text: String) -> some View {
+        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func editor(_ account: DesktopAccount) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if removing {
+                Text("Remove \(email(account)) from Switchin’?").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                note("Desktop stays signed in and its files remain on this Mac.")
+                HStack {
+                    Spacer()
+                    Button("Cancel") { removing = false }
+                    Button("Remove account", role: .destructive) { remove(account) }.tint(.red).buttonStyle(.borderedProminent)
+                }
             } else {
-                Text("Open Codex to manage this sign-in.").foregroundStyle(.secondary)
-                Text("Codex accounts share local projects and chats. Edits and deletions apply to all accounts.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(email(account)).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                        if let plan = owner.usage[account.id]?.plan {
+                            Text(plan.capitalized).font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    status(account)
+                }
+                if account.client == .claude {
+                    note("Automatic refresh reads local usage and visible details without opening Claude Settings.")
+                    note("Open and sync uses Accessibility to open Claude’s account menu and Usage settings. Keep the Chat sidebar visible.")
+                } else {
+                    note("Open Codex to manage this sign-in.")
+                    note("Codex accounts share local projects and chats. Edits and deletions apply to all accounts.")
+                }
+                if account.client == .claude || account.profile != nil {
+                    HStack {
+                        if account.profile != nil {
+                            Button("Remove from Switchin’…", role: .destructive) { removing = true }
+                        }
+                        Spacer()
+                        if account.client == .claude {
+                            Button("Open and sync") { startSync(account, mode: .openAndSync) }
+                                .buttonStyle(.borderedProminent).disabled(sync.running || owner.switchingClaude)
+                        }
+                    }
+                }
             }
-            if account.profile != nil {
-                Button("Remove from Switchin’…", role: .destructive) { removing = true }
-            }
-        }
+        }.padding(12).panel()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             header
             Picker("Switchin’ navigation", selection: $section) {
                 ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -464,27 +681,31 @@ struct AccountsView: View {
                 .frame(maxWidth: .infinity)
                 .onChange(of: section) { editing = nil; error = "" }
             if let editing, section == .settings {
-                HStack {
+                ZStack {
+                    Text("Account details").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                     Button {
                         self.editing = nil
                         error = ""
-                    } label: { Label("Back", systemImage: "chevron.left") }.buttonStyle(.plain)
-                    Spacer()
-                    Text("Account details").font(.headline)
+                    } label: { Label("Back", systemImage: "chevron.left").labelStyle(CompactLabelStyle()) }
+                        .buttonStyle(QuietButtonStyle()).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Divider()
                 editor(editing)
             } else {
                 switch section {
                 case .accounts: dashboard
                 case .sessions:
                     SessionsView(profiles: owner.profiles, claudeAccounts: owner.accounts(for: .claude),
+                                 queue: owner.queue, tasks: owner.tasks,
+                                 error: $sessionError, refresh: sessionRefresh,
                                  openClaudeSession: owner.openClaudeSession)
-                case .settings: ScrollView { preferences }.frame(maxHeight: 470)
+                case .settings: MarginScroll { preferences }.frame(maxHeight: 470)
                 }
             }
-            if !error.isEmpty { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
-        }.padding(16).frame(width: 410).fixedSize(horizontal: false, vertical: true)
+            if !sessionError.isEmpty {
+                Notice(message: sessionError, isError: true) { Button("Dismiss") { sessionError = "" } }
+            }
+            if !error.isEmpty { Notice(message: error, isError: true) { Button("Dismiss") { error = "" } } }
+        }.padding(Look.margin).frame(width: 410).fixedSize(horizontal: false, vertical: true)
             .onAppear { now = Date(); owner.refreshUsage() }
             .onChange(of: owner.profiles.map(\.id)) { owner.refreshUsage() }
             .onDisappear { editing = nil; section = .accounts; confirmClaude = false; error = "" }

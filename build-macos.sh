@@ -18,7 +18,7 @@ fi
 contents=".build/Switchin.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp docs/brand/Switchin.icns "$contents/Resources/Switchin.icns"
-swiftc -module-cache-path .build/modules Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift -o "$contents/MacOS/Switchin"
+swiftc -module-cache-path .build/modules Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift SessionsView.swift SessionActivity.swift Tasks.swift CompressedSessions.swift -o "$contents/MacOS/Switchin"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">

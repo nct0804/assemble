@@ -6,7 +6,9 @@ Users can open a client or select a profile with recording disabled. Only an exp
 
 Use provider sign-in and separate CLI configuration directories. A profile label records user intent. Verify the actual account before claiming a successful switch. Removing a local label and signing out are separate operations.
 
-Where switching requires restarting a desktop app, identify affected windows and running tasks, allow cancellation, wait for a clean exit, then reopen and verify the destination before sending context. A cancelled or failed switch must leave the handoff available for retry.
+Keep continuation pending during sign-in. Resume automatically in Desktop when the selected account and organization are verified. If sign-in opens a different identity, keep the request pending and ask the user to correct it.
+
+Before switching accounts in a desktop app that needs to restart, show one warning that the switch can interrupt active sessions. Let the user cancel to finish or stop the running work, or proceed with a clean restart. Restart only the affected app. A cancelled or failed switch keeps the continuation available for retry.
 
 ## Compatibility findings on 2026-12-15
 

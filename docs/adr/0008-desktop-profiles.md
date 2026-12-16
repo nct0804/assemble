@@ -28,7 +28,7 @@ Recheck the installed build after updates. With two signed-in accounts, compare 
 
 Run sh build-macos.sh, then
 
-    swiftc -D TESTING -module-cache-path .build/modules Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift DesktopTests.swift -o .build/DesktopTests
+    swiftc -D TESTING -module-cache-path .build/modules Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift SessionsView.swift SessionActivity.swift CompressedSessions.swift Tasks.swift DesktopTests.swift ActivityTests.swift TaskTests.swift CompressedTests.swift -o .build/DesktopTests
     .build/DesktopTests
     .build/DesktopTests --live
 
