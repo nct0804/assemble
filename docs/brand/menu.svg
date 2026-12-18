@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48">
+  <title>Assemble menu bar icon</title>
+  <defs>
+    <path id="module" d="M23.7 5.7c4.94-1.18 9.91-.17 13.96 2.65l-4.29 6.4a11.2 11.2 0 0 0-7.23-1.43l-5.57 1.36-4.25 6.59-7.75 1.9 7.21-11.54a13.18 13.18 0 0 1 7.92-5.93Z"/>
+  </defs>
+  <g fill="#000">
+    <use href="#module"/>
+    <use href="#module" transform="rotate(120 24 24)"/>
+    <use href="#module" transform="rotate(240 24 24)"/>
+  </g>
+</svg>

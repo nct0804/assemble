@@ -1,11 +1,11 @@
-# Switchin’ brand
+# Assemble brand
 
-Write the product name as **Switchin’**. Use **Switchin** where filenames or identifiers require ASCII.
+Orbital Loom has three identical modules orbiting a shared center. The modules represent agents or accounts taking successive turns. The staggered cuts suggest a handoff, and the open center represents the task that continues through those turns.
 
-The opposing arrows represent switching between accounts. Use [the vector mark](icon.svg) in documentation and [the macOS icon](Switchin.icns) in the app bundle. Keep the rounded dark background with the mark and leave space around it.
+Use the [wordmark](logo.svg) when the product name needs to appear with the symbol. The [app icon source](icon.svg) is used for the [macOS icon](Assemble.icns). The [menu bar design](menu.svg) uses the same silhouette. macOS tints its [template image](MenuMark.pdf) to match the menu bar.
 
-- Pine `#102724` for the icon background
-- Mint `#7CF2C3` for the top arrow
-- White `#FFFFFF` for the bottom arrow
+The app icon pairs a deep green tile with warm ivory, sage and jade. The outlined wordmark and its symbol share a single color on light and dark backgrounds.
 
-Use the macOS system font in the app, with rounded text for the wordmark. Describe Antigravity and OpenCode as planned integrations until they are available.
+The [GitHub banner](github-banner.webp) shows an orbital map of agent families. Matching workstations represent separate accounts within one agent. The coral tile represents the task moving between agents.
+
+After editing `icon.svg` or `menu.svg`, run `sh docs/brand/render-icons.sh` on macOS with `rsvg-convert` from librsvg and the system `iconutil`. The normal app build uses the checked-in exports.

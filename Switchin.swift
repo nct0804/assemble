@@ -164,7 +164,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
             defer { requestingNotificationPermission = false }
             do {
                 guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) else {
-                    usageReminderError = "Allow Switchin’ notifications in System Settings to enable reminders."
+                    usageReminderError = "Allow Assemble notifications in System Settings to enable reminders."
                     return
                 }
                 usageRemindersEnabled = true
@@ -198,7 +198,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
         let settings = await center.notificationSettings()
         guard usageRemindersEnabled else { return }
         guard settings.authorizationStatus == .authorized else {
-            usageReminderError = "Allow Switchin’ notifications in System Settings to receive reminders."
+            usageReminderError = "Allow Assemble notifications in System Settings to receive reminders."
             return
         }
         usageReminderError = ""
@@ -220,7 +220,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
                     notified.insert(id)
                     defaults.set(notified.sorted(), forKey: key)
                 } catch {
-                    usageReminderError = "Couldn’t deliver a reminder. Check Switchin’ notifications in System Settings."
+                    usageReminderError = "Couldn’t deliver a reminder. Check Assemble notifications in System Settings."
                 }
             }
         }
@@ -496,7 +496,17 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
     private let defaults = UserDefaults.standard
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        item.button?.title = "Switchin’"
+        if let button = item.button {
+            button.toolTip = "Assemble"
+            button.setAccessibilityLabel("Assemble")
+            if let iconURL = Bundle.main.url(forResource: "MenuMark", withExtension: "pdf"),
+               let icon = NSImage(contentsOf: iconURL) {
+                icon.isTemplate = true
+                button.image = icon
+            } else {
+                button.title = "Assemble"
+            }
+        }
         if let data = defaults.data(forKey: "profiles") {
             do {
                 profiles = try JSONDecoder().decode([Profile].self, from: data)
@@ -559,7 +569,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
             try save(profiles + [profile])
             discover(profile.client)
             if profile.client == .codex && !isShowing { togglePopover() }
-        } catch { signInError = "Couldn’t save the account in Switchin’." }
+        } catch { signInError = "Couldn’t save the account in Assemble." }
     }
 
     @MainActor private func addClaude(_ profile: Profile) async {
@@ -577,7 +587,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
             for _ in 0..<300 {
                 try Task.checkCancellation()
                 guard login.exclusive(app) else {
-                    throw DesktopFailure("The Claude sign-in window closed or another copy opened. Retry from Switchin’.")
+                    throw DesktopFailure("The Claude sign-in window closed or another copy opened. Retry from Assemble.")
                 }
                 let scope = await Task.detached { Usage.claude(at: login.target.data).scope }.value
                 try Task.checkCancellation()
@@ -691,7 +701,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
 
 #if !TESTING
 @main
-struct Switchin {
+struct Assemble {
     static func main() {
         let app = NSApplication.shared
         let delegate = MenuApp()

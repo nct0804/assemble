@@ -395,7 +395,7 @@ struct AccountsView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mint).accessibilityHidden(true)
-            Text("Switchin’").font(.system(.title3, design: .rounded, weight: .bold))
+            Text("Assemble").font(.system(.title3, design: .rounded, weight: .bold))
             Spacer()
             if section == .accounts {
                 refreshButton("Refresh usage", running: owner.refreshingUsage) { refreshDesktop() }
@@ -475,7 +475,7 @@ struct AccountsView: View {
                 }.padding(12).panel()
             } else if confirmClaude && client == .claude {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Finish active work first. Switchin’ will quit Claude and reopen it for sign-in. Local Code projects and transcripts are shared. Chat and cloud Projects stay separate.")
+                    Text("Finish active work first. Assemble will quit Claude and reopen it for sign-in. Local Code projects and transcripts are shared. Chat and cloud Projects stay separate.")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Spacer()
@@ -553,7 +553,7 @@ struct AccountsView: View {
                 option("Mask email addresses", isOn: $mask)
                 separator
                 option("Discover local sessions",
-                       detail: "The session list stays in memory while Sessions is open. Switchin’ saves which sessions share a task, never their titles or messages.",
+                       detail: "The session list stays in memory while Sessions is open. Assemble saves which sessions share a task, never their titles or messages.",
                        isOn: $discoverSessions)
                 separator
                 option("Show conversation titles and previews", isOn: $showSessionTitles).disabled(!discoverSessions)
@@ -587,7 +587,7 @@ struct AccountsView: View {
             HStack {
                 Text("Planned integrations: Antigravity, OpenCode").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Quit Switchin’") { NSApp.terminate(nil) }.controlSize(.small)
+                Button("Quit Assemble") { NSApp.terminate(nil) }.controlSize(.small)
             }.padding(.leading, 12)
         }
     }
@@ -631,7 +631,7 @@ struct AccountsView: View {
     private func editor(_ account: DesktopAccount) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if removing {
-                Text("Remove \(email(account)) from Switchin’?").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                Text("Remove \(email(account)) from Assemble?").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
                 note("Desktop stays signed in and its files remain on this Mac.")
                 HStack {
                     Spacer()
@@ -659,7 +659,7 @@ struct AccountsView: View {
                 if account.client == .claude || account.profile != nil {
                     HStack {
                         if account.profile != nil {
-                            Button("Remove from Switchin’…", role: .destructive) { removing = true }
+                            Button("Remove from Assemble…", role: .destructive) { removing = true }
                         }
                         Spacer()
                         if account.client == .claude {
@@ -675,7 +675,7 @@ struct AccountsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            Picker("Switchin’ navigation", selection: $section) {
+            Picker("Assemble navigation", selection: $section) {
                 ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
                 .frame(maxWidth: .infinity)
