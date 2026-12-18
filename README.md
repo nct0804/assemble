@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four groups of 8-bit AI agents converge on one task. Three matching sprites per group represent separate accounts. White corners mark the active account."></h1>
+<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble is an AI coding workflow app for macOS. Four groups of agents converge on an example shared task, Fix failing tests. Each group shows three accounts, with white corners marking the active one."></h1>
 <p align="center"><strong>Different agents. Same task.</strong></p>
 <p align="center">Switch between saved accounts within Claude or Codex, hand the same task between them, and see account usage from the macOS menu bar.</p>
 
