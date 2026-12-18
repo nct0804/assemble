@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. A coral task token travels through an orbital map of agent families. Matching workstations represent separate accounts within one agent."></h1>
+<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four pixel-art AI agents point toward a single coral task square. White corner brackets mark the active green agent."></h1>
 <p align="center"><strong>Different agents. Same task.</strong></p>
 <p align="center">Switch between saved accounts within Claude or Codex, hand the same task between them, and see account usage from the macOS menu bar.</p>
 
