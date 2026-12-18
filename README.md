@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four pixel-art AI agents point toward a single coral task square. White corner brackets mark the active green agent."></h1>
+<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four groups of 8-bit AI agents converge on one task. Three matching sprites per group represent separate accounts. White corners mark the active account."></h1>
 <p align="center"><strong>Different agents. Same task.</strong></p>
 <p align="center">Switch between saved accounts within Claude or Codex, hand the same task between them, and see account usage from the macOS menu bar.</p>
 
