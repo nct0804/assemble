@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. A pixel-art orbit surrounds Working Sessions and four groups of three account avatars. White corners mark the active account."></h1>
+<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four color-coded groups of identical robot icons orbit Working Sessions. Repeated icons show multiple accounts for the same agent. White corners mark the active account."></h1>
 <p align="center"><strong>Different agents. Same task.</strong></p>
 <p align="center">Switch between saved accounts within Claude or Codex, hand the same task between them, and see account usage from the macOS menu bar.</p>
 
