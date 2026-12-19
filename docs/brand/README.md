@@ -6,6 +6,6 @@ Use the [wordmark](logo.svg) when the product name needs to appear with the symb
 
 The app icon pairs a deep green tile with warm ivory, sage and jade. The outlined wordmark and its symbol share a single color on light and dark backgrounds.
 
-The [GitHub banner](github-banner.webp) shows four groups of 8-bit agents working on a shared coding task. Matching sprites within a group represent separate accounts on the same agent. White corner brackets identify the active account.
+The [GitHub banner](github-banner.webp) places four groups of pixel-art account avatars in orbit around a Working Sessions card. Each color identifies an agent, and the portraits in that color represent separate accounts. White corner brackets identify the active account.
 
 After editing `icon.svg` or `menu.svg`, run `sh docs/brand/render-icons.sh` on macOS with `rsvg-convert` from librsvg and the system `iconutil`. The normal app build uses the checked-in exports.
