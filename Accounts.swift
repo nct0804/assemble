@@ -19,12 +19,28 @@ struct DesktopAccount: Identifiable {
     }
 }
 
-// One visual language for the popover: 4-point spacing, light surfaces with a hairline
-// edge, the system accent for selection, teal for usage, orange or red only as a warning.
+// The popover uses the Orbital Loom palette while preserving semantic warning colors.
 enum Look {
-    static let radius: CGFloat = 10
+    static let radius: CGFloat = 12
     static let listHeight: CGFloat = 400
     static let margin: CGFloat = 16
+    static let mark = Bundle.main.url(forResource: "MenuMark", withExtension: "pdf")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    static func accent(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.66, green: 0.84, blue: 0.73)
+            : Color(red: 0.15, green: 0.37, blue: 0.30)
+    }
+
+    static func canvas(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.07, green: 0.11, blue: 0.11)
+            : Color(red: 0.96, green: 0.96, blue: 0.93)
+    }
+
+    static func surface(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.11, green: 0.16, blue: 0.15)
+            : Color(red: 0.99, green: 0.99, blue: 0.97)
+    }
 }
 
 // Scrolls inside the popover's outer margin, so the scroll bar never covers or shifts content.
@@ -60,17 +76,18 @@ private struct OverlayScroller: NSViewRepresentable {
 }
 
 private struct Panel: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     let selected: Bool
     let hovered: Bool
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Look.radius, style: .continuous)
-        let tint = selected ? Color.accentColor : Color.primary
+        let tint = selected ? Look.accent(colorScheme) : Color.primary
         let edge = contrast == .increased ? (selected ? 1 : 0.5) : selected ? 0.55 : hovered ? 0.18 : 0.09
         content
             .background(tint.opacity(selected ? (hovered ? 0.22 : 0.15) : (hovered ? 0.08 : 0)), in: shape)
-            .background(.background.opacity(0.65), in: shape)
+            .background(Look.surface(colorScheme), in: shape)
             .overlay { shape.strokeBorder(tint.opacity(edge)).allowsHitTesting(false) }
     }
 }
@@ -188,6 +205,7 @@ struct Meter: View {
     let title: String
     let limit: Limit?
     let now: Date
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("remaining") private var remaining = false
     @AppStorage("showClock") private var showClock = true
 
@@ -205,7 +223,7 @@ struct Meter: View {
         let expired = (limit?.reset ?? .distantFuture) <= now
         let used = expired ? nil : limit?.used
         let percent = used.map { remaining ? 100 - $0 : $0 }
-        let color: Color = (used ?? 0) >= 90 ? .red.opacity(0.8) : (used ?? 0) >= 70 ? .orange.opacity(0.8) : .teal
+        let color: Color = (used ?? 0) >= 90 ? .red.opacity(0.8) : (used ?? 0) >= 70 ? .orange.opacity(0.8) : Look.accent(colorScheme)
         VStack(spacing: 5) {
             HStack(spacing: 5) {
                 Text(title).fontWeight(.semibold)
@@ -331,9 +349,9 @@ struct AccountsView: View {
                 Text("Active")
             }
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(colorScheme == .dark ? Color(red: 0.43, green: 0.91, blue: 0.60) : Color(red: 0.02, green: 0.43, blue: 0.25))
+                .foregroundStyle(Look.accent(colorScheme))
                 .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(.green.opacity(0.13), in: Capsule())
+                .background(Look.accent(colorScheme).opacity(0.12), in: Capsule())
                 .fixedSize()
                 .help("Most recently active verified instance of this app that is still running")
         }
@@ -393,9 +411,21 @@ struct AccountsView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.mint).accessibilityHidden(true)
-            Text("Assemble").font(.system(.title3, design: .rounded, weight: .bold))
+        HStack(spacing: 10) {
+            Group {
+                if let mark = Look.mark {
+                    Image(nsImage: mark).renderingMode(.template).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "circle.dashed").font(.system(size: 17, weight: .semibold))
+                }
+            }
+            .frame(width: 23, height: 23)
+            .frame(width: 36, height: 36)
+            .foregroundStyle(Color(red: 0.86, green: 0.91, blue: 0.79))
+            .background(Color(red: 0.08, green: 0.16, blue: 0.14), in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityHidden(true)
+            Text("Assemble").font(.system(size: 23, weight: .semibold)).tracking(-0.55)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             if section == .accounts {
                 refreshButton("Refresh usage", running: owner.refreshingUsage) { refreshDesktop() }
@@ -406,7 +436,7 @@ struct AccountsView: View {
                     sessionRefresh += 1
                 }.accessibilityLabel("Refresh sessions")
             }
-        }.frame(height: 24)
+        }.frame(height: 36)
     }
 
     private func refreshButton(_ help: String, running: Bool = false, action: @escaping () -> Void) -> some View {
@@ -425,8 +455,11 @@ struct AccountsView: View {
                     let isSelected = client == provider
                     Button { client = provider } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(provider.title).fontWeight(.semibold)
-                            Text(allowanceSummary(provider) + " left").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            Label(provider.title, systemImage: provider == .codex ? "terminal" : "text.bubble")
+                                .font(.callout.weight(.semibold))
+                                .labelStyle(CompactLabelStyle())
+                            Text(allowanceSummary(provider) + " left")
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -706,6 +739,8 @@ struct AccountsView: View {
             }
             if !error.isEmpty { Notice(message: error, isError: true) { Button("Dismiss") { error = "" } } }
         }.padding(Look.margin).frame(width: 410).fixedSize(horizontal: false, vertical: true)
+            .background(Look.canvas(colorScheme))
+            .tint(Look.accent(colorScheme))
             .onAppear { now = Date(); owner.refreshUsage() }
             .onChange(of: owner.profiles.map(\.id)) { owner.refreshUsage() }
             .onDisappear { editing = nil; section = .accounts; confirmClaude = false; error = "" }
