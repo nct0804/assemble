@@ -35,8 +35,8 @@ Usage updates as clients publish readings. The dashboard can show cached or esti
 Install [Codex](https://openai.com/codex/) or [Claude Desktop](https://claude.com/download). You’ll also need Git and Apple’s Command Line Tools. If `swiftc --version` fails, run `xcode-select --install` and finish the installer first.
 
 ```sh
-git clone https://github.com/nct0804/switchin.git
-cd switchin
+git clone https://github.com/nct0804/assemble.git
+cd assemble
 sh build-macos.sh
 open .build/Assemble.app
 ```

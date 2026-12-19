@@ -90,7 +90,7 @@ Apple’s Command Line Tools, Git, Codex and Claude are separate installs. Keep 
 
 ## Development
 
-The build uses `SWITCHIN_SIGN_IDENTITY` when set, or the only valid Apple Development identity when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Assemble checks silently for approval for five minutes after a blocked Claude sync. Use **Open and sync** to retry a full sync later.
+The build uses `ASSEMBLE_SIGN_IDENTITY` when set, with `SWITCHIN_SIGN_IDENTITY` supported for existing setups. It also picks the Apple Development identity automatically when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Assemble checks silently for approval for five minutes after a blocked Claude sync. Use **Open and sync** to retry a full sync later.
 
 After building, run the offline checks for usage and reset times, profile isolation, session discovery and resume routing, compressed Codex transcripts, turn detection and task linking. Live signed-in switching and handoff acceptance require manual checks with the desktop clients.
 

@@ -3,14 +3,14 @@ set -eu
 cd "$(dirname "$0")"
 app=".build/Assemble.app"
 # Keep the designated requirement stable across local rebuilds when possible.
-identity=${SWITCHIN_SIGN_IDENTITY:-}
+identity=${ASSEMBLE_SIGN_IDENTITY:-${SWITCHIN_SIGN_IDENTITY:-}}
 if [ -z "$identity" ]; then
     candidates=$(security find-identity -v -p codesigning | awk '/"Apple Development:/ {print $2}')
     identity=$(printf '%s\n' "$candidates" | awk 'NF {id=$1; n++} END {if(n==1) print id}')
     if [ -z "$identity" ]; then
         if codesign -dv "$app" 2>&1 | grep -q '^Authority=' ||
             codesign -dv .build/Switchin.app 2>&1 | grep -q '^Authority='; then
-            echo "Set SWITCHIN_SIGN_IDENTITY to preserve the existing signing identity." >&2
+            echo "Set ASSEMBLE_SIGN_IDENTITY to preserve the existing signing identity." >&2
             exit 1
         fi
         echo "Using ad hoc signing. macOS may require Accessibility approval again." >&2
@@ -31,7 +31,7 @@ cat > "$contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Assemble</string>
     <key>CFBundleDisplayName</key><string>Assemble</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSUIElement</key><true/>
 </dict>
 </plist>
