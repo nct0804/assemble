@@ -1,10 +1,6 @@
-<p align="center">
-  <img src="docs/brand/icon.svg" width="88" alt="Switchin’ logo">
-</p>
-
-<h1 align="center">Switchin’</h1>
-<p align="center"><strong>Start a task in Claude. Carry it forward in Codex. Or go the other way.</strong></p>
-<p align="center">A macOS workspace for AI agents, with cross-agent handoffs, saved accounts, and usage in one menu.</p>
+<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four color-coded groups of identical robot icons orbit Working Sessions. Repeated icons show multiple accounts for the same agent. White corners mark the active account."></h1>
+<p align="center"><strong>Different agents. Same task.</strong></p>
+<p align="center">Switch between saved accounts within Claude or Codex, hand the same task between them, and see account usage from the macOS menu bar.</p>
 
 <p align="center">
   <a href="#install-on-macos">Install on macOS</a>
@@ -17,12 +13,12 @@
   </a>
 </p>
 
-<img src="docs/handoff.png" alt="Claude and Codex can hand off in either direction. Switchin’ carries recent excerpts into a draft in the same workspace. You review and send it, and Switchin’ links both conversations as one task.">
+<img src="docs/handoff.png" alt="Claude and Codex can hand off in either direction. Assemble carries recent excerpts into a draft in the same workspace. You review and send it, and Assemble links both conversations as one task.">
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
-    <img src="docs/dashboard-light.png" width="410" alt="Illustrative Switchin’ dashboard with two saved Codex accounts, an active-account badge, usage bars and reset times">
+    <img src="docs/dashboard-light.png" width="410" alt="Illustrative Assemble dashboard with two saved Codex accounts, an active-account badge, usage bars and reset times">
   </picture>
 </p>
 
@@ -42,10 +38,10 @@ Install [Codex](https://openai.com/codex/) or [Claude Desktop](https://claude.co
 git clone https://github.com/nct0804/switchin.git
 cd switchin
 sh build-macos.sh
-open .build/Switchin.app
+open .build/Assemble.app
 ```
 
-1. Click **Switchin’** in the menu bar and add your account under **Codex** or **Claude**.
+1. Click the **Assemble icon** in the menu bar and add your account under **Codex** or **Claude**.
 2. Open **Sessions**, expand a project, and select **Open in Codex** or **Open in Claude**. Review and send the draft in the destination app.
 3. Check **Accounts** for usage. For a full Claude usage sync, choose **Open and sync** and grant Accessibility access when prompted.
 
@@ -57,4 +53,4 @@ To update or uninstall, including optional removal of saved profiles and permiss
 
 ## License
 
-Switchin’ is licensed under the [MIT License](LICENSE).
+Assemble is licensed under the [MIT License](LICENSE).

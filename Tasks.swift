@@ -30,7 +30,7 @@ struct TaskRecord: Codable, Identifiable, Equatable {
 
     // Every stored task, including handoffs that are still unsent. Use task(for:) to show a link.
     @Published private(set) var tasks: [TaskRecord] = []
-    // Set while tasks cannot be read or saved. Links still work until Switchin’ quits.
+    // Set while tasks cannot be read or saved. Links still work until Assemble quits.
     @Published private(set) var problem: String?
 
     private struct Archive: Codable {
@@ -119,7 +119,7 @@ struct TaskRecord: Codable, Identifiable, Equatable {
         save()
     }
 
-    // Runs before every change, because another copy of Switchin’ may have written the file.
+    // Runs before every change, because another copy of Assemble may have written the file.
     private func load() {
         do {
             let data: Data?
@@ -134,14 +134,14 @@ struct TaskRecord: Codable, Identifiable, Equatable {
         } catch {
             readable = false
             report((error as? DesktopFailure)?.errorDescription
-                   ?? "Couldn’t read linked sessions. The file was left unchanged, and new links last until Switchin’ quits.")
+                   ?? "Couldn’t read linked sessions. The file was left unchanged, and new links last until Assemble quits.")
         }
     }
 
     private static func decode(_ data: Data) throws -> [TaskRecord] {
         let decoder = JSONDecoder()
         guard try decoder.decode(Format.self, from: data).version == Archive.version else {
-            throw DesktopFailure("Linked sessions were saved by another version of Switchin’. New links last until Switchin’ quits.")
+            throw DesktopFailure("Linked sessions were saved by another version of Assemble. New links last until Assemble quits.")
         }
         return try decoder.decode(Archive.self, from: data).tasks
     }
@@ -169,7 +169,7 @@ struct TaskRecord: Codable, Identifiable, Equatable {
             saved = data
             problem = nil
         } catch {
-            report("Couldn’t save linked sessions. New links last until Switchin’ quits.")
+            report("Couldn’t save linked sessions. New links last until Assemble quits.")
         }
     }
 

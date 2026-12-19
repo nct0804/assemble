@@ -1,6 +1,6 @@
-# Switchin’
+# Assemble
 
-Switchin’ helps people continue any task when switching between coding agent clients or accounts.
+Assemble helps people continue any task when switching between coding agent clients or accounts.
 
 ## Language
 
