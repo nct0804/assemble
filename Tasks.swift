@@ -26,7 +26,9 @@ struct TaskRecord: Codable, Identifiable, Equatable {
     nonisolated static let standardFile = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Switchin/tasks.json")
     nonisolated static let unsentLifetime: TimeInterval = 90 * 86_400
-    nonisolated static let markerPrefix = "End of excerpts. Switchin task reference: "
+    nonisolated static let markerPrefix = "End of excerpts. " + referencePrefix
+    // Both kinds of marker contain it, so a transcript can be searched for either at once.
+    nonisolated static let referencePrefix = "Switchin task reference: "
 
     // Every stored task, including handoffs that are still unsent. Use task(for:) to show a link.
     @Published private(set) var tasks: [TaskRecord] = []
@@ -55,9 +57,13 @@ struct TaskRecord: Codable, Identifiable, Equatable {
     // Closes the quoted excerpts in a handoff prompt, so the new session can be recognized on disk.
     nonisolated static func marker(_ id: UUID) -> String { markerPrefix + id.uuidString.lowercased() }
 
+    // Ends the first message of a conversation imported into Codex, where more messages follow.
+    nonisolated static func reference(_ id: UUID) -> String { referencePrefix + id.uuidString.lowercased() }
+
     nonisolated static func task(inMarker line: String) -> UUID? {
-        guard line.hasPrefix(markerPrefix), let id = UUID(uuidString: String(line.dropFirst(markerPrefix.count))),
-              line == marker(id) else { return nil }
+        let prefix = line.hasPrefix(markerPrefix) ? markerPrefix : referencePrefix
+        guard line.hasPrefix(prefix), let id = UUID(uuidString: String(line.dropFirst(prefix.count))),
+              line == marker(id) || line == reference(id) else { return nil }
         return id
     }
 

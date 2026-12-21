@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-struct ClaudeFreeStatus: Codable {
+struct ClaudeFreeStatus: Codable, Equatable {
     enum State: String, Codable {
         case ready = "Chat input enabled"
         case limited = "Message limit reached"
@@ -377,21 +377,24 @@ private struct ClaudeSession {
     let application: ClaudeView
     let window: ClaudeView
     let initial: URL
+    let mode: ClaudeSync.Mode
 
-    init?(_ account: DesktopAccount, app: NSRunningApplication, scope: String) {
+    init?(_ account: DesktopAccount, app: NSRunningApplication, scope: String, mode: ClaudeSync.Mode) {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.5)
         let root = ClaudeView(element: element)
         let windows = (root.attribute(kAXWindowsAttribute) as? [AXUIElement] ?? []).map(ClaudeView.init)
         let focused = root.childAttribute(kAXFocusedWindowAttribute)
-        guard let window = ([focused].compactMap { $0 } + windows).first(where: { $0.claudePage() != nil }),
-              let url = window.claudePage()?.address else { return nil }
+        guard let window = ([focused].compactMap { $0 } + windows).first(where: {
+            $0.claudePage(nativeSettings: mode.allowsSettings) != nil
+        }), let url = window.claudePage(nativeSettings: mode.allowsSettings)?.address else { return nil }
         self.account = account
         self.app = app
         self.scope = scope
         self.application = root
         self.window = window
         self.initial = url
+        self.mode = mode
     }
 
     func valid() -> Bool {
@@ -403,17 +406,17 @@ private struct ClaudeSession {
         return true
     }
 
-    func web(nativeSettings: Bool = false) -> ClaudeView? {
-        guard valid(), let web = window.claudePage(nativeSettings: nativeSettings),
-              let url = web.address, ClaudeNavigation.supported(url, nativeSettings: nativeSettings),
+    func web() -> ClaudeView? {
+        guard valid(), let web = window.claudePage(nativeSettings: mode.allowsSettings),
+              let url = web.address, ClaudeNavigation.supported(url, nativeSettings: mode.allowsSettings),
               url.path == initial.path, url.query == initial.query else { return nil }
         return web
     }
 
-    func waitFor<T>(nativeSettings: Bool = false, _ lookup: (ClaudeView) -> T?) async -> T? {
+    func waitFor<T>(_ lookup: (ClaudeView) -> T?) async -> T? {
         for _ in 0..<18 {
             guard valid() else { return nil }
-            if let page = web(nativeSettings: nativeSettings), let result = lookup(page) { return result }
+            if let page = web(), let result = lookup(page) { return result }
             try? await Task.sleep(for: .milliseconds(180))
         }
         return nil
@@ -438,8 +441,8 @@ private struct ClaudeSession {
         return settings.press()
     }
 
-    func run(mode: ClaudeSync.Mode) async -> String {
-        let key = ClaudeSync.key(account, scope)
+    func run() async -> String {
+        let key = ClaudeSync.key(account.id, scope)
         var saved = UserDefaults.standard.data(forKey: key).flatMap {
             try? JSONDecoder().decode(ClaudeReading.self, from: $0)
         } ?? ClaudeReading()
@@ -473,11 +476,16 @@ private struct ClaudeSession {
         var openedSettings = false
         var reusedEmail = false
         defer {
-            if let page = web(nativeSettings: reusedEmail) {
+            if let page = web() {
                 if openedSettings && original.isEmpty {
                     _ = page.settings?.control("Close")?.press()
-                } else if original == "settings/account" && page.address?.fragment == "settings/usage" {
-                    _ = page.settings?.control("Account")?.press()
+                } else if page.address?.fragment == "settings/usage" {
+                    switch original {
+                    case "settings/account": _ = page.settings?.control("Account")?.press()
+                    case "settings/claude-code": _ = page.settings?.control("Code")?.press()
+                    case "settings/desktop": _ = page.settings?.control("Desktop app")?.press()
+                    default: break
+                    }
                 } else if openedMenu, let menu = menu(page) {
                     if AXUIElementPerformAction(menu.element, kAXCancelAction as CFString) != .success {
                         _ = page.accountButton?.press()
@@ -526,7 +534,7 @@ private struct ClaudeSession {
         }
         guard mode.allowsSettings else { return "" }
         if original != "settings/usage" || openedSettings {
-            guard let button = await waitFor(nativeSettings: reusedEmail, { $0.settings?.control("Usage") }),
+            guard let button = await waitFor({ $0.settings?.control("Usage") }),
                   valid(), button.press() else { return unavailable }
         }
         guard let panel = await waitFor({ $0.address?.fragment == "settings/usage" ? $0.settings : nil })
@@ -559,18 +567,28 @@ final class ClaudeSync: ObservableObject {
         self.trusted = trusted
     }
 
-    static func key(_ account: DesktopAccount, _ scope: String) -> String {
-        "claudeReading." + account.id + "." + scope
+    static func key(_ id: String, _ scope: String) -> String {
+        "claudeReading." + id + "." + scope
     }
 
     static func cached(_ account: DesktopAccount) -> Usage {
-        var usage = Usage.claude(at: account.folder)
+        cached(id: account.id, folder: account.folder)
+    }
+
+    private static func cached(id: String, folder: URL) -> Usage {
+        var usage = Usage.claude(at: folder)
         if let scope = usage.scope,
-           let data = UserDefaults.standard.data(forKey: key(account, scope)),
+           let data = UserDefaults.standard.data(forKey: key(id, scope)),
            let reading = try? JSONDecoder().decode(ClaudeReading.self, from: data) {
             reading.apply(to: &usage)
         }
         return usage
+    }
+
+    static func cached(_ folders: [String: URL]) -> [String: Usage] {
+        folders.reduce(into: [:]) { readings, entry in
+            readings[entry.key] = cached(id: entry.key, folder: entry.value)
+        }
     }
 
     func cancel() {
@@ -612,11 +630,24 @@ final class ClaudeSync: ObservableObject {
             if mode != .observe {
                 _ = AXUIElementSetAttributeValue(element, "AXManualAccessibility" as CFString, kCFBooleanTrue)
             }
+            var requestedActivation = false
             for _ in 0..<(mode == .observe ? 1 : 32) {
                 guard !Task.isCancelled, !target.isTerminated else { break }
-                if let scope = Usage.claude(at: account.folder).scope,
-                   let session = ClaudeSession(account, app: target, scope: scope) {
-                    return await session.run(mode: mode)
+                if let scope = Usage.claude(at: account.folder).scope {
+                    var ready = true
+                    if mode.allowsSettings {
+                        // Claude can expose its UI in the background while ignoring presses.
+                        let activate = !requestedActivation
+                        ready = await MainActor.run {
+                            guard !Task.isCancelled, !target.isTerminated else { return false }
+                            if activate && !target.isActive { _ = target.activate(options: []) }
+                            return target.isActive
+                        }
+                        requestedActivation = true
+                    }
+                    if ready, let session = ClaudeSession(account, app: target, scope: scope, mode: mode) {
+                        return await session.run()
+                    }
                 }
                 try? await Task.sleep(for: .milliseconds(300))
             }

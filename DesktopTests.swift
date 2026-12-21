@@ -208,7 +208,31 @@ struct DesktopTests {
         precondition(other.short?.used == 99 && other.short?.estimatedReset == nil && other.weekly == nil)
         precondition(monitor.changedFolders([]).isEmpty)
         precondition(monitor.changedFolders([folder]) == [folder])
-        print("Claude background file monitoring, reset estimates and scope isolation passed")
+        let secondFolder = root.appendingPathComponent("second-claude-profile")
+        try FileManager.default.createDirectory(at: secondFolder, withIntermediateDirectories: false)
+        try Data(#"{"lastActiveOrgUuid":"B","lastKnownAccountUuid":"Z"}"#.utf8)
+            .write(to: secondFolder.appendingPathComponent("config.json"))
+        let secondHistory = secondFolder.appendingPathComponent("plan-usage-history.json")
+        try Data(#"{"samples":[{"org":"B","t":3300000,"u":{"fh":36,"sd":28}}]}"#.utf8)
+            .write(to: secondHistory)
+        let firstID = UUID().uuidString
+        let secondID = UUID().uuidString
+        let obsoleteKey = ClaudeSync.key(firstID, "X.A")
+        let oldReading = ClaudeReading(short: Limit(5), sampled: Date(timeIntervalSince1970: 4000))
+        UserDefaults.standard.set(try JSONEncoder().encode(oldReading), forKey: obsoleteKey)
+        defer { UserDefaults.standard.removeObject(forKey: obsoleteKey) }
+        let folders = [firstID: folder, secondID: secondFolder, "missing": root.appendingPathComponent("missing")]
+        let firstBatch = ClaudeSync.cached(folders)
+        precondition(firstBatch[firstID]?.short?.used == 99)
+        precondition(firstBatch[secondID]?.short?.used == 36 && firstBatch[secondID]?.weekly?.used == 28)
+        precondition(firstBatch["missing"] == Usage())
+        try Data(#"{"samples":[{"org":"B","t":3400000,"u":{"fh":40,"sd":30}}]}"#.utf8)
+            .write(to: secondHistory, options: .atomic)
+        let secondBatch = ClaudeSync.cached(folders)
+        precondition(secondBatch[firstID] == firstBatch[firstID])
+        precondition(secondBatch[secondID]?.short?.used == 40 && secondBatch[secondID]?.weekly?.used == 30)
+        precondition(secondBatch[secondID]?.sampled == Date(timeIntervalSince1970: 3400))
+        print("Claude background file monitoring, profile refresh, reset estimates and scope isolation passed")
     }
 
     static func main() {
@@ -221,6 +245,7 @@ struct DesktopTests {
             try ActivityTests.run(at: root.appendingPathComponent("activity"))
             try TaskTests.run(at: root.appendingPathComponent("tasks"))
             try CompressedTests.run(at: root.appendingPathComponent("compressed"))
+            try ImportTests.run(at: root.appendingPathComponent("import"))
         }
         precondition(Limit(101) == nil && Limit(-1) == nil)
         precondition(ClaudeNavigation.isAccountButton(role: "AXPopUpButton", labels: ["Test User Pro"]))

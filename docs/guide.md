@@ -2,7 +2,7 @@
 
 ## Add and switch accounts
 
-1. Click the **Assemble icon** in the menu bar and select **Codex** or **Claude**. Click anywhere on an account card to open it. **Active** marks the most recently focused running instance for each provider, or its only running instance, when its data folder uniquely matches a listed account.
+1. Click the **Assemble** menu bar icon, then select **Codex** or **Claude**. If the notch or a crowded menu bar hides the icon, press **Control–Shift–Command–A** or reopen `Assemble.app` in Finder to show the same popover. To keep the icon within reach, hold **Command** and drag it toward the clock. If the icon is completely hidden, move a visible item left first to free a slot. **Active** marks the most recently focused running instance for each provider, or its only running instance, when its data folder uniquely matches a listed account.
 2. **Add Codex account** opens the default browser. Choose the intended ChatGPT account. Assemble waits up to five minutes for the matching callback, verifies the saved email with a new app-server process and adds the card. Selecting another Codex account requests a clean quit and waits for Codex to exit before launching the destination. Finish active work first.
 
    Codex opens its normal local workspace on every switch. Assemble saves the outgoing file-based ChatGPT login in a private profile and atomically replaces `~/.codex/auth.json`. This also changes the default CLI login. Avoid running two account switchers at once. Assemble checks the new account and restores the previous login if verification fails and the file has not changed elsewhere. A failed relaunch leaves the verified account selected.
@@ -26,11 +26,11 @@ Assemble works with local sessions only. ChatGPT and Claude Chat conversations a
 
 Sessions started without choosing a folder are listed together under **No project**.
 
-Expand a project in **Sessions**, then click **Open in Codex** or **Open in Claude** beside a conversation. Assemble reads the local transcript, preloads recent conversation text in the original workspace, and keeps the source app running. Send the prepared prompt in the destination app. Claude Desktop also asks you to confirm the workspace. Finish or stop any other session still editing the same workspace before sending. A deleted workspace is marked unavailable in Sessions.
+Expand a project in **Sessions**, then click **Open in Codex** or **Open in Claude** beside a conversation. Assemble reads the local transcript and keeps the source app running. **Open in Codex** brings excerpts of a Claude conversation into Codex Desktop as earlier turns of a new conversation, named after the original with “(from Claude)”, and opens it there: type your next request. If Codex can’t import it, Assemble prepares a prompt instead. **Open in Claude** preloads recent conversation text in the original workspace: send the prepared prompt. Claude Desktop also asks you to confirm the workspace. Finish or stop any other session still editing the same workspace before sending. A deleted workspace is marked unavailable in Sessions.
 
 If the agent is in the middle of a turn, **Continue** and **Open in Codex / Claude** wait for that turn to end and then open automatically. The row shows where the session will open, and **Cancel** stops waiting. Quitting Assemble also cancels the wait. If Assemble can no longer confirm that the turn ended, it opens nothing and tells you. When activity can’t be determined at the start, it continues right away.
 
-Sessions connected by a handoff belong to the same task and show a link icon with the other agent. The prepared prompt ends with a reference line that lets Assemble recognize the new session, so keep that line when you edit the prompt.
+Sessions connected by a handoff belong to the same task and show a link icon with the other agent. The prepared prompt, and the first message of an imported conversation, end with a reference line that lets Assemble recognize the new session, so keep that line when you edit the prompt.
 
 An account switch that needs to restart Codex or Claude asks first. Cancel if you need to finish or stop active work in that app.
 
@@ -39,10 +39,10 @@ Under **Settings → Memory and privacy**, turn off local discovery or hide conv
 ## Reading usage
 
 - **Codex** queries the app server bundled with the desktop client for account and rate-limit data.
-- **Claude** uses local usage history and cached readings. Startup, scheduled checks, account switches and **Refresh** can read visible information but never open menus or Settings. After a new sign-in, Assemble may briefly open the account menu to read the email. Only **Open and sync** can navigate to Claude’s Usage settings. While Assemble runs, a separate monitor checks each profile’s local file metadata about every 30 seconds, even with the popover closed and reminders off. It reads changes without Accessibility, network requests or launching Claude. Data only updates when Claude writes new samples.
+- **Claude** uses local usage history and cached readings. Startup, scheduled checks and account switches can read visible information without opening menus or Settings. After a new sign-in, Assemble may briefly open the account menu to read the email. While Assemble runs, a separate monitor checks each profile’s local file metadata about every 30 seconds, even with the popover closed and reminders off. It reads changes without Accessibility, network requests or launching Claude. The monitor updates usage when Claude writes new samples.
 - **Reset times** use verified readings when available. “Est.” marks a projection from a zero-to-positive transition in closely spaced samples or a weekly drop after a verified reset. Estimates never trigger reminders or clear usage. If evidence is insufficient, the reset time stays unavailable.
 - **Claude Free** shows the last observed chat input status or a recognized English message-limit notice, with the time checked. An enabled input does not guarantee that Claude will accept the next message. The Free card is excluded from percentage averages. Assemble reads the email from the account menu and uses the sidebar display name if it is unavailable.
-- Refresh targets the active Claude account, then the selected account, then the first listed account. Other cards use local snapshots. To retry a specific account, choose **Settings → Claude accounts → your email → Open and sync**. Email and usage are saved separately on this Mac for each profile, account and organization. If the account button is unavailable, Assemble can try Claude’s own Settings menu and will indicate when it reused a saved email.
+- **Refresh** on the Claude tab checks local usage for every saved profile in the background. It works with Claude closed and keeps the last reading’s timestamp if Claude hasn’t written a newer sample. To open and sync a specific account manually, choose **Settings → Claude accounts → your email → Open and sync**. Email and usage are saved separately on this Mac for each profile, account and organization.
 - A dashed bar means the reading is missing or expired. Refreshing can still return a cached sample. In **Settings**, switch between used and remaining percentages, hide local reset times, mask emails or change the refresh interval.
 - The Codex and Claude tabs show average remaining percentages for the five-hour and weekly windows. Each account with a current reading counts equally in that window. A dash means no current reading is available.
 - Turn on **Settings → Remind me when usage is low** and allow macOS notifications. While Assemble runs, it checks both providers every five minutes, including when the popover is closed. Each provider and window alerts once at 20% remaining or below and re-arms when the average rises above 20%. Background checks use Claude’s local readings.
@@ -64,15 +64,16 @@ Cancel stops waiting and does not add a card. Pending or cancelled sign-in folde
 ```sh
 git pull --ff-only
 sh build-macos.sh
-open .build/Assemble.app
+sh install-macos.sh
+open /Applications/Assemble.app
 ```
 
-If you are updating from Switchin’, open `.build/Assemble.app` after rebuilding. Assemble uses the existing profiles, task links and preferences. For a first installation, follow [Install on macOS](../README.md#install-on-macos).
+If you are updating from Switchin’, launch the installed Assemble app from Applications. Assemble uses the existing profiles, task links and preferences. For a first installation, follow [Install on macOS](../README.md#install-on-macos).
 
 ### Remove the app and keep your profiles
 
 1. In Assemble, choose **Settings → Quit Assemble**. If it is unresponsive, quit it from Activity Monitor.
-2. In Finder, move `.build/Assemble.app` inside your checkout to Trash. If you kept an older `.build/Switchin.app` or copied either build to Applications, remove those bundles too. If you no longer want the source or build output, move the checkout to Trash after saving any local changes.
+2. In Finder, move Assemble from Applications to Trash. You can also remove any development builds in the checkout’s `.build` folder.
 3. In **System Settings → Privacy & Security → Accessibility**, remove the Assemble entry if you granted access. In **System Settings → Notifications**, turn off Assemble notifications if you enabled them.
 
 Saved profiles, task links and preferences stay on your Mac for a future reinstall.

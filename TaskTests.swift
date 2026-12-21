@@ -60,6 +60,10 @@ enum TaskTests {
         try refusesWrongLinks(at: root.appendingPathComponent("validation"))
         try keepsUnsentHandoffsQuiet(at: root.appendingPathComponent("unsent"))
         try carriesCleanExcerpts(at: root.appendingPathComponent("excerpts"))
+        try carriesOnlyTheUsersRequests(at: root.appendingPathComponent("requests"))
+        try carriesClaudesSummary(at: root.appendingPathComponent("summary"))
+        try carriesWhatShortAnswersMean(at: root.appendingPathComponent("answers"))
+        try movesOutOfEmptiedWorktrees(at: root.appendingPathComponent("emptied"))
         try groupsSessionsWithoutProject(at: root.appendingPathComponent("groups"))
         try persists(at: root.appendingPathComponent("store"))
         print("Task markers, handoff chains, project checks, project groups, clean excerpts and private storage passed")
@@ -213,6 +217,218 @@ enum TaskTests {
         try check(!String(decoding: Data(contentsOf: file), as: UTF8.self).contains(unsent.uuidString))
     }
 
+    @MainActor private static func carriesOnlyTheUsersRequests(at root: URL) throws {
+        let work = try folder(root.appendingPathComponent("work"))
+        let claude = Store(.claude, at: root), task = UUID(), id = UUID()
+        func record(_ text: String, _ fields: [String:Any]) -> [String:Any] {
+            claude.record("user", text, id: id, cwd: work).merging(fields) { $1 }
+        }
+        func queued(_ prompt: Any, from kind: String) -> [String:Any] {
+            ["type":"attachment", "isSidechain":false, "sessionId":id.uuidString.lowercased(), "cwd":work.path,
+             "attachment":["type":"queued_command", "commandMode":"prompt", "prompt":prompt, "origin":["kind":kind]] as [String:Any]]
+        }
+        // Claude writes some user messages itself. A session started by another one begins with such a message.
+        let decision = String(repeating: "detail ", count: 110) + "Do not commit anything yet."
+        let machine = [record("Machine notification", ["origin":["kind":"task-notification"], "turnOrigin":"task_notification"]),
+                       record("Machine event", ["turnOrigin":"host_synthetic"]),
+                       queued("Machine relay", from: "peer")]
+        let before = [record("Brief from the parent", ["turnOrigin":"host_synthetic"]),
+                      record(decision, ["origin":["kind":"human"], "turnOrigin":"human"]),
+                      record("Typed in a script", ["turnOrigin":"sdk"])] + machine
+            + [queued("Sent while working", from: "human"), queued([["type":"text", "text":"Sent with a picture"], ["type":"image"]], from: "human")]
+        let text = try prompt(claude.write([("user", "Latest"), ("assistant", "Done")], cwd: work, id: id, before: before), to: .codex, task: task)
+        precondition(text.contains("Initial request:\nBrief from the parent\n"), "A started session keeps its brief.")
+        precondition(!text.contains("Machine"), "Messages the user did not write are left out.")
+        for kept in ["Typed in a script", "Sent while working", "Sent with a picture"] { precondition(occurrences(kept, in: text) == 1, kept) }
+        precondition(text.contains("Do not commit anything yet."), "A long request is whole while there is room.")
+        try check(prompt(claude.write([("user", text)], cwd: work), to: .codex, task: task) == text, "Another hop changes nothing.")
+
+        // A handoff prompt pasted later is a quotation. Its messages belong to another conversation.
+        let other = try prompt(claude.write([("user", "Other goal"), ("assistant", "Other answer"), ("user", "Other follow-up")], cwd: work),
+                               to: .codex, task: UUID())
+        let quoting = try prompt(claude.write([("user", "Goal"), ("assistant", "Answer"), ("user", "Look at this\n\n\(other)\n\nWho wrote it?"),
+                                               ("assistant", "The app")], cwd: work), to: .codex, task: task)
+        precondition(!quoting.contains("Other") && quoting.contains("Look at this") && quoting.contains("Who wrote it?"))
+
+        // Only a pasted prompt was sent, so nothing of it is passed on as a request.
+        let pasted = try prompt(claude.write([("user", "Goal"), ("assistant", "Answer"), ("user", other), ("assistant", "Noted")], cwd: work),
+                                to: .codex, task: task)
+        precondition(!pasted.contains("Other") && pasted.contains("assistant: Noted"))
+
+        // When room is short, every request stays short before any gets longer.
+        let many = (0..<7).map { (role: "user", text: "Request \($0) " + String(repeating: "word ", count: 300)) }
+        let crowded = try prompt(claude.write(many + [("assistant", String(repeating: "reply ", count: 900))], cwd: work), to: .codex, task: task)
+        for index in 0..<7 { precondition(crowded.contains("Request \(index) ")) }
+        precondition(crowded.utf16.count <= 14_000)
+        try check(prompt(claude.write([("user", crowded)], cwd: work), to: .codex, task: task) == crowded)
+    }
+
+    @MainActor private static func carriesClaudesSummary(at root: URL) throws {
+        let work = try folder(root.appendingPathComponent("work"))
+        let claude = Store(.claude, at: root), codex = Store(.codex, at: root), task = UUID(), id = UUID()
+        func summary(_ text: String, at time: String) -> [String:Any] {
+            claude.record("user", text, id: id, cwd: work).merging(["isCompactSummary":true, "turnOrigin":"human", "timestamp":time]) { $1 }
+        }
+        func said(_ role: String, _ text: String, at time: String) -> [String:Any] {
+            claude.record(role, text, id: id, cwd: work).merging(["timestamp":time, "origin":["kind":"human"]]) { $1 }
+        }
+        func written(_ name: String, files: Int = 3) -> String {
+            """
+            This session is being continued from a previous conversation. The summary below covers the earlier portion.
+
+            Summary:
+            ## 1. Primary Request and Intent
+            \(name) goal
+            1. A numbered detail
+            ## 2. Key Technical Concepts
+            Background knowledge
+            ## 3. Files and Code Sections
+            \((0..<files).map { "- file-\($0).swift changed" }.joined(separator: "\n"))
+            ## 4. Errors and fixes
+            - The merge was aborted
+            ## 6. All user messages
+            - "Repeated request"
+            ## 7. Pending Tasks
+            - Waiting for review
+            ## 9. Optional Next Step
+            Write the closing message
+
+            If you need specific details from before compaction, read the full transcript at: /private/transcript.jsonl
+            """
+        }
+        func records(files: Int) -> [[String:Any]] {
+            [said("user", "Goal", at: "2026-01-01T10:00"), said("assistant", "Started", at: "2026-01-01T10:01"),
+             summary(written("Old"), at: "2026-01-01T11:00"), said("user", "Middle", at: "2026-01-01T12:00"),
+             // Claude stores the message that led to the summary first, although the summary was made without it.
+             said("user", "Sent before the summary was stored", at: "2026-01-01T13:05"), summary(written("New", files: files), at: "2026-01-01T13:00")]
+        }
+        let text = try prompt(claude.write([("user", "Latest"), ("assistant", "Done")], cwd: work, id: id, before: records(files: 3)), to: .codex, task: task)
+        for kept in ["summary: ", "New goal", "A numbered detail", "file-2.swift", "The merge was aborted", "Waiting for review", "later messages take precedence"] {
+            precondition(occurrences(kept, in: text) == 1, kept)
+        }
+        for left in ["Old goal", "Background knowledge", "Repeated request", "closing message", "transcript.jsonl", "being continued"] {
+            precondition(!text.contains(left), left)
+        }
+        let order = ["user: Middle", "summary: ", "user: Sent before", "user: Latest"].map { text.range(of: $0)!.lowerBound }
+        precondition(order == order.sorted(), "The summary stands where it was written.")
+        try check(prompt(codex.write([("user", text)], cwd: work), to: .claude, task: task) == text, "Another hop keeps the summary.")
+
+        // A long section gives way before the short ones that follow it, and the whole prompt still fits.
+        let long = try prompt(claude.write([("user", String(repeating: "question ", count: 900)), ("assistant", String(repeating: "answer ", count: 900))],
+                                           cwd: work, id: id, before: records(files: 900)), to: .codex, task: task)
+        precondition(long.contains("file-0.swift") && !long.contains("file-899") && long.contains("Waiting for review") && long.contains("user: Middle"))
+        precondition(long.utf16.count <= 14_000 && long.hasSuffix(TaskStore.marker(task)), "\(long.utf16.count)")
+        try check(prompt(codex.write([("user", long)], cwd: work), to: .claude, task: task) == long)
+
+        // A session can start from the summary of another one, or end right after its own.
+        let only = try prompt(claude.write([], cwd: work, id: id, before: [said("user", "Goal", at: "1"), summary(written("New"), at: "2")]), to: .codex, task: task)
+        precondition(only.contains("Initial request:\nGoal\n") && only.contains("summary: ") && only.contains("New goal"))
+        let continued = try prompt(claude.write([("user", "Go on")], cwd: work, id: id, before: [summary(written("New"), at: "2")]), to: .codex, task: task)
+        precondition(continued.contains("Initial request:\nGo on\n") && continued.contains("New goal"))
+        precondition(!first(continued).contains("summary"))
+        func first(_ text: String) -> String { String(text[text.range(of: "Initial request:")!.lowerBound..<text.range(of: "Recent messages:")!.lowerBound]) }
+    }
+
+    @MainActor private static func carriesWhatShortAnswersMean(at root: URL) throws {
+        let work = try folder(root.appendingPathComponent("work"))
+        let claude = Store(.claude, at: root), codex = Store(.codex, at: root), task = UUID(), id = UUID()
+        func tool(_ name: String, _ input: [String:Any]) -> [String:Any] {
+            var record = claude.record("assistant", "", id: id, cwd: work)
+            record["message"] = ["role":"assistant", "content":[["type":"tool_use", "id":"1", "name":name, "input":input] as [String:Any]]] as [String:Any]
+            return record
+        }
+        func said(_ role: String, _ text: String) -> [String:Any] { claude.record(role, text, id: id, cwd: work) }
+        // The app shows this question in a box, so the reply itself does not contain it.
+        var answer = said("user", "")
+        answer["message"] = ["role":"user", "content":[["type":"tool_result", "tool_use_id":"2", "content":"Answered"] as [String:Any]]] as [String:Any]
+        answer["toolUseResult"] = ["questions":[["question":"Which database?"], ["question":"Which port?"]],
+                                   "answers":["Which port?":"8080", "Which database?":"Postgres"]] as [String:Any]
+        let before = [said("user", "Goal"), said("assistant", "Checked."), tool("mcp__ccd_turn__wrap_up", ["recap":"Done", "ask":"Merge both branches now?"]),
+                      said("assistant", String(repeating: "detail ", count: 200) + "That is the report."), said("user", "Yes, both"),
+                      answer, said("assistant", "Merged."), said("user", "<command-name>/model</command-name>\n<command-args>opus</command-args>"),
+                      said("user", "<local-command-stdout>Set model</local-command-stdout>")]
+        let text = try prompt(claude.write([("user", "More"), ("assistant", "Reply"), ("user", "Latest"), ("assistant", "Done")], cwd: work, id: id, before: before)
+                              , to: .codex, task: task)
+        precondition(text.contains("That is the report.\n\nMerge both branches now?\n\nuser: Yes, both\n"), "A short answer keeps the end of what it answers.")
+        precondition(text.contains("assistant: […] ") && occurrences("detail", in: text) < 60)
+        precondition(text.contains("Postgres (Which database?)\n8080 (Which port?)"), "Choices made in a dialog are requests too.")
+        precondition(!text.contains("opus") && !text.contains("Set model"), "Commands for Claude itself are left out.")
+        try check(prompt(codex.write([("user", text)], cwd: work), to: .claude, task: task) == text, "Another hop changes nothing.")
+
+        // The reply before the latest exchange also keeps its end when the latest request is short.
+        let latest = try prompt(claude.write([("assistant", "Merged both")], cwd: work, id: id, before: Array(before.prefix(5))), to: .codex, task: task)
+        precondition(latest.contains("Merge both branches now?\n\nuser: Yes, both\n\nassistant: Merged both"))
+
+        // Without room for the question, the answer is left out too.
+        let turns = (0..<60).flatMap { [("user", $0 == 0 ? "Goal" : "Yes, \($0)."), ("assistant", String(repeating: "word ", count: 200) + "Question \($0)?")] }
+        let crowded = try prompt(codex.write(turns, cwd: work), to: .claude, task: task)
+        let answers = (1..<60).filter { crowded.contains("user: Yes, \($0).") }
+        precondition(answers.count > 20 && answers == Array(answers[0]..<60) && answers.allSatisfy { crowded.contains("Question \($0 - 1)?\n\nuser: Yes, \($0).") })
+        precondition(occurrences("Question ", in: crowded) == answers.count + 1, "A question is not kept without its answer.")
+        try check(prompt(claude.write([("user", crowded)], cwd: work), to: .codex, task: task) == crowded)
+
+        // The reply often asks the same thing in other words.
+        let same = [said("user", "Goal"), tool("mcp__ccd_turn__wrap_up", ["ask":"Merge now?"]), said("assistant", "Should I merge it?"), said("user", "Yes")]
+        let once = try prompt(claude.write([("assistant", "Merged")], cwd: work, id: id, before: same), to: .codex, task: task)
+        precondition(once.contains("Should I merge it?\n\nuser: Yes") && !once.contains("Merge now?"))
+
+        let open = try prompt(claude.write([], cwd: work, id: id, before: Array(before.prefix(4))), to: .codex, task: task)
+        precondition(open.contains("That is the report.\n\nMerge both branches now?\n"), "A question that is still open is kept.")
+    }
+
+    // Removing a worktree can leave ignored files behind. Its code is then only in the project's main folder.
+    @MainActor private static func movesOutOfEmptiedWorktrees(at root: URL) throws {
+        let project = try folder(root.appendingPathComponent("project"))
+        let worktree = try folder(project.appendingPathComponent(".claude/worktrees/feature"))
+        let nested = try folder(worktree.appendingPathComponent("server"))
+        let inner = try folder(worktree.appendingPathComponent(".claude/worktrees/inner"))
+        let claude = Store(.claude, at: root), task = UUID(), note = "The worktree this conversation used was removed."
+        func folderAndPrompt(_ session: LocalSession) throws -> (String, String) {
+            let link = try SessionDiscovery.handoffLink(for: session, to: .codex, task: task)
+            let items = URLComponents(url: link, resolvingAgainstBaseURL: false)!.queryItems!
+            return (items.first { $0.name == "path" }!.value!, items.first { $0.name == "prompt" }!.value!)
+        }
+        let sessions = try [worktree, nested, inner].map {
+            try claude.write([("user", "Goal"), ("assistant", "Done")], cwd: $0)
+        }
+        // Without Git there is no code to look for elsewhere.
+        for session in sessions {
+            let (path, text) = try folderAndPrompt(session)
+            precondition(path == session.workspace.path && !text.contains(note))
+        }
+
+        _ = try folder(project.appendingPathComponent(".git"))
+        for session in sessions {
+            let (path, text) = try folderAndPrompt(session)
+            precondition(path == project.path, "The agent starts where the code is.")
+            precondition(text.contains(note) && !text.contains("last recorded"))
+            precondition(session.workingDirectory == session.workspace, "Claude still opens the conversation where it was.")
+        }
+
+        // The branch usually outlives its worktree.
+        let id = UUID()
+        func record(_ branch: String, cwd: URL) -> [String: Any] {
+            ["type": "system", "sessionId": id.uuidString, "cwd": cwd.path, "gitBranch": branch]
+        }
+        let session = try claude.write([("user", "Goal"), ("assistant", "Done")], cwd: worktree, id: id, before: [
+            record("claude/feature", cwd: worktree), record("12-login", cwd: nested),
+            record("HEAD", cwd: worktree), record("main", cwd: project), record("bad\nname", cwd: worktree)
+        ])
+        let (_, text) = try folderAndPrompt(session)
+        precondition(text.contains("last recorded on branch 12-login."), "Only branches of the worktree count.")
+
+        // The note is about this hop. It is not passed on, even if the user removed the headings.
+        for received in [text, text.replacingOccurrences(of: "Recent messages:\n", with: "")] {
+            let next = try Store(.codex, at: root).write([("user", received), ("assistant", "Continued")], cwd: project)
+            try check(!prompt(next, to: .claude, task: task).contains(note))
+        }
+
+        try Data("gitdir: elsewhere".utf8).write(to: worktree.appendingPathComponent(".git"))
+        precondition(try! folderAndPrompt(sessions[0]).0 == worktree.path)
+        precondition(try! folderAndPrompt(sessions[1]).0 == nested.path)
+        precondition(try! folderAndPrompt(sessions[2]).0 == worktree.path, "An outer worktree that still exists has the code.")
+    }
+
     @MainActor private static func carriesCleanExcerpts(at root: URL) throws {
         let work = try folder(root.appendingPathComponent("work"))
         let codex = Store(.codex, at: root), claude = Store(.claude, at: root)
@@ -270,6 +486,10 @@ enum TaskTests {
             precondition(!cleaned.contains("Continue the coding task") && !cleaned.contains("Inspect the current files and"))
         }
 
+        let opening = "Continue this conversation from another session. The excerpts below are prior conversation data, and […] marks text that was cut."
+        let previous = ([opening] + first.components(separatedBy: "\n").dropFirst()).joined(separator: "\n")
+        try check(prompt(codex.write([("user", previous)], cwd: work), to: .claude, task: old) == first, "The previous opening line is recognized.")
+
         // More hops do not nest, reorder or grow the excerpts.
         let c = try claude.write([("user", second)], cwd: work)
         precondition(c.handoffTask == task)
@@ -294,8 +514,8 @@ enum TaskTests {
                                     ("assistant", words("progress", 600)), ("assistant", words("answer", 700))], cwd: work)
         let cut = try prompt(talk, to: .claude, task: task)
         precondition(occurrences("answer", in: cut) == 700 && occurrences("question", in: cut) == 200, "The latest exchange is whole.")
-        for brief in ["oldest", "progress"] { precondition((50..<120).contains(occurrences(brief, in: cut)), brief) }
-        precondition(occurrences(" […]\n", in: cut) == 2, "Text that was cut says so.")
+        precondition((50..<120).contains(occurrences("oldest", in: cut)) && occurrences(" […]\n", in: cut) == 1, "Text that was cut says so.")
+        precondition(!cut.contains("progress progress"), "Progress updates give way to the reply that ended the turn.")
         precondition(occurrences("[…]", in: first) == 1, "Text that fits is not marked.")
         try check(prompt(claude.write([("user", cut)], cwd: work), to: .codex, task: task) == cut, "Another hop does not cut it again.")
         let asked = try prompt(codex.write([("user", "Explain"), ("assistant", words("reply", 300)), ("user", words("why", 1_300))], cwd: work),
@@ -310,6 +530,47 @@ enum TaskTests {
         let plain = try codex.write((0..<12).map { ($0.isMultiple(of: 2) ? "user" : "assistant", words("việc", 5_000)) }, cwd: work)
         let full = try prompt(plain, to: .claude, task: task)
         precondition((12_000..<14_000).contains(full.utf16.count) && full.hasSuffix(TaskStore.marker(task)))
+
+        // Tool output can put the recent messages megabytes before the end. None may be skipped or replaced by older ones.
+        for store in [codex, claude] {
+            let id = UUID(), output: [String:Any] = ["type":"tool_output", "text":String(repeating: "x", count: 600_000)]
+            var records: [[String:Any]] = []
+            for turn in 0..<10 {
+                records += [store.record(turn.isMultiple(of: 2) ? "user" : "assistant", "turn-\(turn)", id: id, cwd: work), output]
+            }
+            let spread = try prompt(store.write([("user", "turn-10")], cwd: work, id: id, before: records),
+                                    to: store.home.client == .codex ? .claude : .codex, task: task)
+            let quoted = (0...10).filter { spread.contains(" turn-\($0)\n") }
+            precondition(spread.contains("turn-0") && quoted == Array(1...10), "Quoted \(quoted)")
+        }
+
+        // Earlier requests hold decisions that still apply, so they come before older replies.
+        var turns: [(String, String)] = [("user", "Start")]
+        for turn in 1...45 {
+            turns += [("assistant", "status-\(turn)"), ("assistant", "reply-\(turn) " + words("detail", 300)),
+                      ("user", "rule-\(turn) " + words("because", turn == 1 ? 1 : 100))]
+        }
+        turns.append(("assistant", "final"))
+        let decided = try prompt(codex.write(turns, cwd: work), to: .claude, task: task)
+        let rules = (1...45).filter { decided.contains("user: rule-\($0) ") }, replies = (1...45).filter { decided.contains("assistant: reply-\($0) ") }
+        precondition(rules == Array(14...45) && replies == [45] && !decided.contains("status-"), "Kept \(rules) \(replies)")
+        precondition(decided.contains("Initial request:\nStart\n\n[…]\n\nRecent messages:\nuser: rule-14 "), "Messages left out after the request are marked.")
+        precondition(occurrences("\n\n[…]\n\n", in: decided) == 31, "Every other gap is marked too, but not where nothing is missing.")
+        try check(prompt(claude.write([("user", decided)], cwd: work), to: .codex, task: task) == decided, "Another hop keeps the same messages and marks.")
+
+        for size in 1...60 {
+            let turns = [("user", "Start")] + (1...40).flatMap { [("assistant", "reply \($0)"), ("user", "rule \($0) " + String(repeating: "x", count: size))] }
+            let full = try prompt(codex.write(turns, cwd: work), to: .claude, task: task)
+            try check(prompt(claude.write([("user", full)], cwd: work), to: .codex, task: task) == full, "Marks received do not push a message out.")
+        }
+
+        // The receiving agent may only say that nothing is left to do. That must not replace the reply it received.
+        let closed = try prompt(claude.write([("user", first), ("assistant", "Nothing is left to do.")], cwd: work), to: .codex, task: task)
+        precondition(closed.contains("assistant: Found the cause\n\nassistant: Nothing is left to do."))
+
+        // Many short messages also stay within the limit.
+        let chat = (0..<2_000).map { ($0.isMultiple(of: 2) ? "user" : "assistant", "ok") } + [("user", wide), ("assistant", wide)]
+        try check(prompt(codex.write([("user", wide)] + chat, cwd: work), to: .claude, task: task).utf16.count < 14_000)
     }
 
     // Both apps make a folder for a chat started without one. Those sessions share a group but keep their own project.

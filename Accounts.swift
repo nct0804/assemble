@@ -291,10 +291,14 @@ struct AccountsView: View {
         return readings.joined(separator: " · ")
     }
 
+    private var canRefreshClaude: Bool {
+        !sync.running && !owner.switchingClaude && owner.adding != .claude && opening == nil
+    }
+
     private func refreshDesktop() {
         now = Date()
         owner.refreshUsage()
-        guard client == .claude, !sync.running, !owner.switchingClaude, owner.adding != .claude, opening == nil,
+        guard client == .claude, canRefreshClaude,
               let account = accounts.first(where: { $0.id == owner.activeIDs[.claude] })
                 ?? accounts.first(where: selected) ?? accounts.first else { return }
         owner.syncClaude(account)
@@ -399,6 +403,12 @@ struct AccountsView: View {
                     VStack(spacing: 12) {
                         Meter(title: "5 hours", limit: data.short, now: now)
                         Meter(title: "Weekly", limit: data.weekly, now: now)
+                        if account.client == .claude, let sampled = data.sampled {
+                            Text("Last reading \(sampled.relativeLabel)")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .help(sampled.formatted(date: .abbreviated, time: .shortened))
+                        }
                     }
                 }
             }
@@ -428,8 +438,18 @@ struct AccountsView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if section == .accounts {
-                refreshButton("Refresh usage", running: owner.refreshingUsage) { refreshDesktop() }
-                    .disabled((client == .claude && sync.running) || owner.refreshingUsage).accessibilityLabel("Refresh")
+                refreshButton(client == .claude ? "Check local usage for all Claude accounts" : "Refresh usage",
+                              running: client == .claude ? owner.refreshingClaudeUsage : owner.refreshingUsage) {
+                    if client == .claude {
+                        now = Date()
+                        sync.message = ""
+                        owner.refreshClaudeUsage()
+                    } else {
+                        refreshDesktop()
+                    }
+                }
+                .disabled(client == .claude ? !canRefreshClaude || owner.refreshingClaudeUsage : owner.refreshingUsage)
+                .accessibilityLabel("Refresh")
             } else if section == .sessions && discoverSessions {
                 refreshButton("Refresh sessions") {
                     sessionError = ""
@@ -490,6 +510,10 @@ struct AccountsView: View {
                         }
                     }
                     Button(sync.running ? "Stop" : "Dismiss") { sync.cancel() }
+                }
+            } else if client == .claude && !owner.claudeUsageMessage.isEmpty {
+                Notice(message: owner.claudeUsageMessage) {
+                    Button("Dismiss") { owner.claudeUsageMessage = "" }
                 }
             }
             MarginScroll {
@@ -683,7 +707,7 @@ struct AccountsView: View {
                     status(account)
                 }
                 if account.client == .claude {
-                    note("Automatic refresh reads local usage and visible details without opening Claude Settings.")
+                    note("Refresh checks saved usage for every Claude profile without opening Claude.")
                     note("Open and sync uses Accessibility to open Claude’s account menu and Usage settings. Keep the Chat sidebar visible.")
                 } else {
                     note("Open Codex to manage this sign-in.")

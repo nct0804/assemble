@@ -184,14 +184,15 @@ enum CompressedTests {
         let session = fixture.scan { [fixture.thread(id)] }.sessions[0]
 
         var turns = [turn("1", "<system-reminder>noise</system-reminder>Initial goal", "Early answer")]
-        turns += (2...9).map { turn("\($0)", "ask \($0)", "answer \($0)") }
+        turns += (2...20).map { turn("\($0)", "ask \($0)", "answer \($0)") }
         let link = try SessionDiscovery.handoffLink(for: session, to: .claude) {
             try CompressedSessions.messages(thread: $0.uuid, server(turns))
         }
         let prompt = URLComponents(url: link, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "q" }!.value!
         let parsed = HandoffPrompt(parsing: prompt)!
         precondition(parsed.request == "Initial goal")
-        precondition(parsed.messages.map(\.text) == ["ask 7", "answer 7", "ask 8", "answer 8", "ask 9", "answer 9"])
+        precondition(parsed.messages.map(\.text) == ["Early answer\n\n[…]"] + (9...20).flatMap { ["ask \($0)", "answer \($0)"] },
+                     "Turns that were not read are marked.")
 
         precondition(SessionActivity.read(session, claudeDefault: root, now: Date(), codexAlive: { true }) == .idle)
 
