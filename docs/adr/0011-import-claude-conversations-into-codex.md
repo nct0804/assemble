@@ -1,0 +1,11 @@
+# Import Claude conversations into Codex
+
+A handoff to Codex Desktop no longer sends the excerpts as a prefilled prompt. Switchin’ writes them as a short Claude Code transcript and asks Codex’s own importer, `externalAgentConfig/detect` and `externalAgentConfig/import` on the app server bundled with Codex Desktop, to turn that file into a Codex conversation in `~/.codex`. Codex does not name imported conversations, and Codex Desktop would show the note that opens the first message, so Switchin’ names it with `thread/name/set`: the Claude title followed by “(from Claude)”. It then opens the new conversation with `codex://threads/<id>`.
+
+The excerpts are the same as the prompt’s and stay below 14,000 characters. The first message holds a note on what was left out, the initial request and the task reference. A Claude summary becomes a user message with its own heading. The transcript sits in a private temporary folder that serves as the importer’s home folder, so Codex finds no other Claude transcript. The folder is deleted after the import. Handing the conversation on again reads the imported turns back as excerpts, up to the mark Codex adds after them.
+
+Codex recognizes the excerpts as earlier turns rather than a new request, so it waits for the user. On 2026-12-21 a long Claude conversation about a GitLab project was handed over both ways with Codex 0.179.0-alpha.5. Both answered six questions about it correctly. The prompt’s first turn made Codex check git, its memories and GitLab on its own and cost about 199,000 input tokens. The imported conversation ran no command and cost 28,612 input tokens for the same questions. A full import of the original would be about 205,000 tokens by Codex’s estimate.
+
+The prompt also no longer asks the agent to verify results before the user asks for anything. It carries out a request the user adds to the message, and otherwise says where the work stands and waits.
+
+The importer is an experimental part of the app server. If it is missing or fails, Switchin’ prepares the prompt as before. Codex keeps a record of imported files in its own folder. Every import uses a new file name, so each handoff creates a new conversation. There is no importer in the other direction, so handoffs to Claude keep using the prompt.

@@ -330,7 +330,8 @@ struct SessionsView: View {
                     .accessibilityLabel("Continue \(title)")
                 Button("Open in \(destination.title)") { continueSession(session, destination: destination) }
                     .buttonStyle(QuietButtonStyle()).font(.caption)
-                    .help("Open \(destination.title) Desktop with this conversation’s context prefilled\(wait)")
+                    .help((destination == .codex ? "Bring this conversation into Codex Desktop as earlier turns"
+                           : "Open \(destination.title) Desktop with this conversation’s context prefilled") + wait)
                     .accessibilityLabel("Open in \(destination.title), \(title)")
             }
             .disabled(isOpening)

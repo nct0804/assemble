@@ -17,10 +17,19 @@ if [ -z "$identity" ]; then
         identity=-
     fi
 fi
-contents="$app/Contents"
+mkdir -p .build
+scratch=$(mktemp -d .build/assemble-build.XXXXXX)
+trap 'rm -rf "$scratch"' EXIT
+staged="$scratch/Assemble.app"
+contents="$staged/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp docs/brand/Assemble.icns docs/brand/MenuMark.pdf "$contents/Resources/"
-swiftc -module-cache-path .build/modules Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift SessionsView.swift SessionActivity.swift Tasks.swift CompressedSessions.swift -o "$contents/MacOS/Assemble"
+for arch in arm64 x86_64; do
+    swiftc -target "$arch-apple-macos14.0" -module-cache-path .build/modules \
+        Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift \
+        SessionsView.swift SessionActivity.swift Tasks.swift CompressedSessions.swift CodexImport.swift -o "$scratch/$arch"
+done
+lipo -create "$scratch/arm64" "$scratch/x86_64" -output "$contents/MacOS/Assemble"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
@@ -32,8 +41,18 @@ cat > "$contents/Info.plist" <<'PLIST'
     <key>CFBundleDisplayName</key><string>Assemble</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>2</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
 </dict>
 </plist>
 PLIST
-codesign --force --sign "$identity" "$app"
+codesign --force --sign "$identity" "$staged"
+if [ -d "$app" ]; then
+    mv "$app" "$scratch/previous.app"
+fi
+if ! mv "$staged" "$app"; then
+    if [ -d "$scratch/previous.app" ]; then
+        mv "$scratch/previous.app" "$app" || trap - EXIT
+    fi
+    exit 1
+fi

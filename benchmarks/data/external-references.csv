@@ -1,0 +1,7 @@
+source,url,claim,verified_here,relevance
+Reddit r/ClaudeCode,https://www.reddit.com/r/ClaudeCode/comments/1ymbbz5/56_of_my_5_hour_usage_window_disappeared_on_a/,Resuming one 256K-token session used 56% of a 5-hour usage window,no,Matches the local resume-after-break measurement (median about 207k tokens rewritten)
+Reddit r/ClaudeCode,https://www.reddit.com/r/ClaudeCode/comments/1ylnifn/resuming_one_old_agent_cost_me_about_4500,About 450k tokens per resume of an old agent; the author now starts fresh from a short summary,no,Supports 'start fresh from a trimmed handoff' for long sessions
+Reddit r/ClaudeCode,https://www.reddit.com/r/ClaudeCode/comments/1wewoy5/anyone_else_tired_of_maintaining_handoff_markdown/,Shared handoff markdown files go stale and agents do not read them fully,partly,Runs C and C2 in codex-prompt-size-ab.csv: a weak pointer left the file unread
+OpenAI Codex docs,https://learn.chatgpt.com/docs/import,Codex Desktop and CLI import Claude Code sessions,yes,Used for H10 and H11
+OpenAI Codex issue,https://github.com/openai/codex/issues/34656,The importer ignores Claude compaction summaries,yes,Assemble writes its own trimmed transcript instead
+Paseo (installed app source),,Import resumes the provider's own native session; switching provider attaches up to 100000 characters of the last 80 history items,yes,Shows that a 'free' full import still costs a full context when the user sends the next message

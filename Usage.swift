@@ -1,6 +1,6 @@
 import AppKit
 
-struct Limit: Codable {
+struct Limit: Codable, Equatable {
     let used: Int
     let reset: Date?
 
@@ -43,7 +43,7 @@ struct ClaudeUsageMonitor {
     }
 }
 
-struct Usage {
+struct Usage: Equatable {
     var displayName: String?
     var freeStatus: ClaudeFreeStatus?
     var email: String?
@@ -172,17 +172,21 @@ final class CodexServer {
     private let output = Pipe(), input = Pipe()
     private var buffer = Data()
     private var sequence = 0
+    // Notifications that arrived while waiting for a reply.
+    private var notifications: [[String:Any]] = []
 
-    init(root: URL, app: URL, process: Process = Process()) {
+    // A separate home folder limits what the server finds outside CODEX_HOME, such as Claude transcripts to import.
+    init(root: URL, app: URL, home: URL? = nil, process: Process = Process()) {
         self.process = process
         process.executableURL = app.appendingPathComponent("Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
         process.arguments = ["app-server"]
-        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        process.currentDirectoryURL = home ?? FileManager.default.homeDirectoryForCurrentUser
         var env = ProcessInfo.processInfo.environment
         for key in ["OPENAI_API_KEY","CODEX_API_KEY","CODEX_ACCESS_TOKEN","OPENAI_BASE_URL"] {
             env.removeValue(forKey: key)
         }
         env["CODEX_HOME"] = root.path
+        if let home { env["HOME"] = home.path }
         env.removeValue(forKey: "CODEX_SQLITE_HOME")
         process.environment = env
         process.standardOutput = output
@@ -247,11 +251,22 @@ final class CodexServer {
         try send(["id": sequence, "method": method, "params": params])
         while true {
             let message = try receive()
+            if message["id"] == nil, message["method"] != nil, notifications.count < 100 { notifications.append(message) }
             guard message["id"] as? Int == sequence else { continue }
             guard let result = message["result"] as? [String:Any] else {
                 throw DesktopFailure("Codex couldn’t complete the request. Check for another sign-in and retry.")
             }
             return result
+        }
+    }
+
+    func notification(_ method: String) throws -> [String:Any] {
+        if let index = notifications.firstIndex(where: { $0["method"] as? String == method }) {
+            return notifications.remove(at: index)
+        }
+        while true {
+            let message = try receive()
+            if message["method"] as? String == method { return message }
         }
     }
 

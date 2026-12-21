@@ -55,20 +55,26 @@ enum CompressedSessions {
 
     // The first turn holds the initial request. thread/read would return every turn and can exceed the reply limit.
     static func messages(thread: UUID, _ request: Request) throws -> [(role: String, text: String)] {
-        var turns: [[String:Any]] = []
-        for (direction, limit) in [("asc", 1), ("desc", 6)] {
-            let page = try rows(request("thread/turns/list", ["threadId": thread.uuidString.lowercased(), "limit": limit,
-                                                              "sortDirection": direction, "itemsView": "summary"]))
-            let known = Set(turns.compactMap { $0["id"] as? String })
-            turns += (direction == "asc" ? page : page.reversed()).filter { !known.contains($0["id"] as? String ?? "") }
+        func page(_ direction: String, _ limit: Int) throws -> [[String:Any]] {
+            try rows(request("thread/turns/list", ["threadId": thread.uuidString.lowercased(), "limit": limit,
+                                                   "sortDirection": direction, "itemsView": "summary"]))
         }
-        return turns.flatMap { $0["items"] as? [[String:Any]] ?? [] }.compactMap { item in
-            switch item["type"] as? String {
-            case "userMessage": return SessionDiscovery.message("user", item["content"])
-            case "agentMessage": return SessionDiscovery.message("assistant", item["text"])
-            default: return nil
+        func messages(_ turns: [[String:Any]]) -> [(role: String, text: String)] {
+            turns.flatMap { $0["items"] as? [[String:Any]] ?? [] }.compactMap { item in
+                switch item["type"] as? String {
+                case "userMessage": return SessionDiscovery.message("user", item["content"])
+                case "agentMessage": return SessionDiscovery.message("assistant", item["text"])
+                default: return nil
+                }
             }
         }
+        let first = try page("asc", 1)
+        let latest = try Array(page("desc", 12).reversed())
+        let known = Set(latest.compactMap { $0["id"] as? String })
+        guard let start = first.first, !known.contains(start["id"] as? String ?? "") else { return messages(latest) }
+        var opening = messages(first)
+        if let last = opening.indices.last { opening[last].text = HandoffPrompt.markingGap(after: opening[last].text) }
+        return opening + messages(latest)
     }
 
     private static func rows(_ reply: [String:Any]) throws -> [[String:Any]] {

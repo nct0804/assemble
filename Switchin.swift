@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import SwiftUI
 import UserNotifications
 
@@ -26,18 +27,23 @@ func activeInstance<T: Equatable>(running: [T], foreground: T?, previous: T?) ->
     return running.count == 1 ? running.first : nil
 }
 
-final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNotificationCenterDelegate {
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, ObservableObject, UNUserNotificationCenterDelegate {
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let sync = ClaudeSync()
     @MainActor lazy var queue = ContinuationQueue()
     @MainActor lazy var tasks = TaskStore()
     private let popover = NSPopover()
+    private var popoverAnchor: NSWindow?
+    private var shortcut: EventHotKeyRef?
+    private var shortcutHandler: EventHandlerRef?
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var activeIDs: [Client:String] = [:]
     @Published private(set) var selected = UserDefaults.standard.dictionary(forKey: "selectedDesktop") as? [String:String] ?? [:]
     private var tracked: [Client:NSRunningApplication] = [:]
     @Published private(set) var usage: [String:Usage] = [:]
     @Published private(set) var refreshingUsage = false
+    @Published private(set) var refreshingClaudeUsage = false
+    @Published var claudeUsageMessage = ""
     private(set) var usageRefreshStarted = Date.distantPast
     private var refreshAgain = false
     @Published private(set) var switchingCodex = false
@@ -95,13 +101,45 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
         }
     }
 
+    @MainActor func refreshClaudeUsage() {
+        guard !refreshingClaudeUsage else { return }
+        let folders = accounts(for: .claude).reduce(into: [String: URL]()) { folders, account in
+            folders[account.id] = account.folder
+        }
+        let previous = usage
+        refreshingClaudeUsage = true
+        claudeUsageMessage = ""
+        Task {
+            let readings = await Task.detached(priority: .utility) { ClaudeSync.cached(folders) }.value
+            let current = accounts(for: .claude)
+            var updated = 0
+            var hasReading = false
+            for account in current {
+                let id = account.id
+                // Preserve newer readings applied while the disk reads were in progress.
+                if let reading = readings[id], usage[id] == previous[id] { usage[id] = reading }
+                guard let reading = usage[id], let date = reading.sampled ?? reading.freeStatus?.checked else { continue }
+                hasReading = true
+                if date > (previous[id]?.sampled ?? previous[id]?.freeStatus?.checked ?? .distantPast) {
+                    updated += 1
+                }
+            }
+            if updated > 0 {
+                claudeUsageMessage = "New local readings for \(updated) of \(current.count) Claude accounts."
+            } else {
+                claudeUsageMessage = hasReading ? "No newer local Claude readings." : "No local Claude readings available yet."
+            }
+            refreshingClaudeUsage = false
+        }
+    }
+
     @MainActor func syncClaude(_ account: DesktopAccount, app: NSRunningApplication? = nil,
                                mode: ClaudeSync.Mode = .observe) {
         refreshClaudeCards()
         sync.start(account, app: app, mode: mode) { [weak self] in
             guard let self else { return }
             self.refreshClaudeCards()
-            if mode == .signIn && !self.isShowing { self.togglePopover() }
+            if mode == .signIn { self.showPopover() }
         }
     }
 
@@ -284,19 +322,73 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
     var isShowing: Bool { popover.isShown }
 
     @objc func togglePopover() {
-        guard let button = item.button else { return }
         if popover.isShown {
             popover.performClose(nil)
-            return
+        } else if let button = item.button {
+            showPopover(anchoredTo: button)
         }
+    }
+
+    private func showPopover(anchoredTo view: NSView) {
         for client in Client.allCases { discover(client) }
         NSApp.activate(ignoringOtherApps: true)
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+    }
+
+    // macOS can hide a status item for lack of space while still reporting it as visible.
+    private func showPopover() {
+        guard !popover.isShown, let screen = NSScreen.screens.first(where: {
+            $0.frame.contains(NSEvent.mouseLocation)
+        }) ?? NSScreen.main else { return }
+        let frame = screen.visibleFrame
+        let anchor = NSWindow(
+            contentRect: NSRect(x: max(frame.midX, frame.maxX - 220), y: frame.maxY - 5, width: 1, height: 1),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        anchor.isReleasedWhenClosed = false
+        anchor.backgroundColor = .clear
+        anchor.isOpaque = false
+        anchor.hasShadow = false
+        anchor.ignoresMouseEvents = true
+        anchor.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        guard let view = anchor.contentView else { return }
+        popoverAnchor = anchor
+        anchor.orderFront(nil)
+        showPopover(anchoredTo: view)
+        if !popover.isShown { discardPopoverAnchor() }
+    }
+
+    private func discardPopoverAnchor() {
+        popoverAnchor?.orderOut(nil)
+        popoverAnchor = nil
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        discardPopoverAnchor()
+    }
+
+    private func registerOpenShortcut() {
+        let target = GetApplicationEventTarget()
+        var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let handlerStatus = InstallEventHandler(target, { _, _, context in
+            guard let context else { return OSStatus(eventNotHandledErr) }
+            let app = Unmanaged<MenuApp>.fromOpaque(context).takeUnretainedValue()
+            app.showPopover()
+            return noErr
+        }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), &shortcutHandler)
+        guard handlerStatus == noErr else { return }
+        let identifier = EventHotKeyID(signature: 0x41534D42, id: 1) // ASMB
+        let status = RegisterEventHotKey(UInt32(kVK_ANSI_A), UInt32(controlKey | shiftKey | cmdKey),
+                                         identifier, target, 0, &shortcut)
+        if status != noErr {
+            if let shortcutHandler { RemoveEventHandler(shortcutHandler) }
+            shortcutHandler = nil
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !popover.isShown { togglePopover() }
-        return true
+        showPopover()
+        return false
     }
 
     @Published private(set) var switchingClaude = false
@@ -496,16 +588,16 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
     private let defaults = UserDefaults.standard
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        item.autosaveName = "Assemble"
         if let button = item.button {
             button.toolTip = "Assemble"
             button.setAccessibilityLabel("Assemble")
-            if let iconURL = Bundle.main.url(forResource: "MenuMark", withExtension: "pdf"),
-               let icon = NSImage(contentsOf: iconURL) {
-                icon.isTemplate = true
-                button.image = icon
-            } else {
-                button.title = "Assemble"
-            }
+            let icon = Bundle.main.url(forResource: "MenuMark", withExtension: "pdf")
+                .flatMap { NSImage(contentsOf: $0) }
+                ?? NSImage(systemSymbolName: "square.stack", accessibilityDescription: nil)
+            icon?.isTemplate = true
+            icon?.size = NSSize(width: 16, height: 16)
+            button.image = icon
         }
         if let data = defaults.data(forKey: "profiles") {
             do {
@@ -522,11 +614,13 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
         }
         item.button?.action = #selector(togglePopover)
         popover.behavior = .transient
+        popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: AccountsView(owner: self, sync: sync))
         UNUserNotificationCenter.current().delegate = self
         scheduleUsageReminders()
         monitorClaudeUsage()
-        togglePopover()
+        registerOpenShortcut()
+        showPopover()
         if let account = accounts(for: .claude).first(where: { $0.id == selected[Client.claude.rawValue] }),
            (ClaudeSync.cached(account).email == nil || ClaudeSync.cached(account).plan == "Free"),
            !NSRunningApplication.runningApplications(withBundleIdentifier: Client.claude.bundleID).isEmpty {
@@ -568,7 +662,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
         do {
             try save(profiles + [profile])
             discover(profile.client)
-            if profile.client == .codex && !isShowing { togglePopover() }
+            if profile.client == .codex { showPopover() }
         } catch { signInError = "Couldn’t save the account in Assemble." }
     }
 
@@ -607,7 +701,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
                         case .success(let instance): self.syncClaude(account, app: instance, mode: .signIn)
                         case .failure(let error):
                             self.signInError = error.localizedDescription
-                            if !self.isShowing { self.togglePopover() }
+                            self.showPopover()
                         }
                     }
                     return
@@ -682,6 +776,8 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject, UNUserNo
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let shortcut { UnregisterEventHotKey(shortcut) }
+        if let shortcutHandler { RemoveEventHandler(shortcutHandler) }
         claudeMonitorTask?.cancel()
         cancelSignIn()
     }

@@ -1,0 +1,11 @@
+operation,value,unit,sample,measured_on,build,note
+Scan all local sessions,1.75,seconds,154 sessions,2026-12-16,release,Original code before this work
+Codex app-server thread/list,0.15,seconds,80 threads,2026-12-16,n/a,Includes 59 compressed rollouts
+Codex app-server thread/read (compressed),0.40,seconds,41 turns,2026-12-16,n/a,
+List compressed Codex sessions through the app server,0.25,seconds,55 sessions,2026-12-16,n/a,No rollout file changed
+First scan with compressed sessions,2.46,seconds,214 sessions,2026-12-16,release,
+Cached scan,1.87,seconds,214 sessions,2026-12-16,release,
+Read a whole 62 MB Claude transcript for a handoff,1.1,seconds,1 file,2026-12-16,debug,0.85 s after later changes
+Codex importer (isolated home),0.1,seconds,1 import,2026-12-17,n/a,
+Codex importer (real ~/.codex),0.2,seconds,1 import,2026-12-21,n/a,
+Assemble import end to end,0.13,seconds,1 import,2026-12-21,debug,Temporary home folder removed afterwards

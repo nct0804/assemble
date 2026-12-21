@@ -3,3 +3,6 @@
 .env
 .env.*
 __pycache__/
+
+# Raw experiment data with private conversation content. Never publish.
+/benchmarks/private/

@@ -1,0 +1,25 @@
+metric,client,value,unit,sample_size,statistic,measured_on,source,note
+turn_base_cost_user_config,Codex,24968,input tokens,1,single run,2026-12-17,codex exec --json (run Z),'Reply with OK.' with the user's MCP servers and skills
+turn_base_cost_no_user_config,Codex,20614,input tokens,1,single run,2026-12-17,codex exec --ignore-user-config (run Z2),Same prompt without user config
+first_request_input_plain_sessions,Codex,27490,input tokens,34,median,2026-12-21,scripts/token_baselines.py,First model request of main Codex sessions on one Mac
+first_request_input_handoff_sessions,Codex,26752,input tokens,6,median,2026-12-21,scripts/token_baselines.py,Codex sessions started from an Assemble handoff (prompt or import); subagent and review threads excluded
+first_context_plain_sessions,Claude Code,91408,context tokens,175,median,2026-12-21,scripts/token_baselines.py,input + cache write + cache read of the first request
+first_context_plain_sessions_cache_write,Claude Code,52302,tokens,175,median,2026-12-21,scripts/token_baselines.py,
+first_context_plain_sessions_cache_read,Claude Code,35939,tokens,175,median,2026-12-21,scripts/token_baselines.py,
+first_context_handoff_sessions,Claude Code,134528,context tokens,1,single session,2026-12-21,scripts/token_baselines.py,An earlier count on 2026-12-17 found two: about 128000 and 134500
+resume_after_3h_context,Claude Code,229846,context tokens,93,median,2026-12-21,scripts/token_baselines.py,First request after a pause of more than 3 hours (cache expired)
+resume_after_3h_rewritten,Claude Code,206921,cache-write tokens,93,median,2026-12-21,scripts/token_baselines.py,On 2026-12-17: 86 cases; median about 202000
+resume_after_3h_rewritten_p90,Claude Code,623604,cache-write tokens,93,p90,2026-12-21,scripts/token_baselines.py,On 2026-12-17: p90 about 637000
+full_import_estimate_long_session,Codex,205317,estimated tokens,1,importer estimate,2026-12-17,Codex importer,Whole 113-turn Claude session (H8 source)
+full_import_estimate_project_session,Codex,289244,estimated tokens,1,importer estimate,2026-12-17,Codex importer,Whole Claude session that built these features
+trimmed_import_estimate,Codex,3301,estimated tokens,1,importer estimate,2026-12-21,Codex importer,Trimmed H8 transcript (25 turns; under 14000 characters of excerpts)
+session_text_chars,Claude Code,72239,characters,64,median,2026-12-21,scripts/session_sizes.py,Sessions with 10 or more user turns; text blocks only (p90 205552)
+session_tool_chars,Claude Code,622934,characters,64,median,2026-12-21,scripts/session_sizes.py,Tool inputs and results (p90 1406038)
+session_text_since_compaction,Claude Code,32229,characters,64,median,2026-12-21,scripts/session_sizes.py,p90 82345
+session_tool_chars_since_compaction,Claude Code,215325,characters,64,median,2026-12-21,scripts/session_sizes.py,p90 702521
+session_last_context,Claude Code,281294,context tokens,64,median,2026-12-21,scripts/session_sizes.py,p90 679906
+compacted_sessions_share,Claude Code,39/173,files,173,count,2026-12-16,transcript survey,Summaries are plain text: 7900-24600 characters; typical about 15300
+compacted_sessions_share,Codex,62/249,files,249,count,2026-12-16,transcript survey,Codex compaction is stored encrypted (encrypted_content) and cannot be reused
+prompt_link_limit,Claude Desktop,14336,UTF-16 units,,observed,2026-12-16,claude://code/new?q=,Assemble keeps prompts under 14000
+provider_switch_budget,Paseo,100000,characters,,source code,2026-12-17,Paseo provider-switch/handoff-context.js,Last 80 items; tool input excluded
+experiment_cost_ab,Codex,268000,input tokens,8,sum,2026-12-17,codex exec runs,About 157000 of them cached
