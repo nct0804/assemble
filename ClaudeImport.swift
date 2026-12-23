@@ -41,13 +41,20 @@ enum ClaudeImport {
         let file = folder.appendingPathComponent(source.uuidString.lowercased() + ".jsonl")
         try transcript(handoff, task: task, id: source).write(to: file)
 
+        // Claude files a session under the folder it was started in.
+        let stored = try launch(executable, ["--resume", file.path, "--fork-session", "--session-id", id.uuidString.lowercased(),
+                                             "/rename " + CodexImport.title(handoff)], in: handoff.folder, timeout: timeout)
+        guard stored, isStored(id, in: store) else { throw DesktopFailure("Claude couldn’t store this conversation.") }
+        return id
+    }
+
+    // Runs one command that Claude Code handles itself. Returns whether it succeeded in time.
+    static func launch(_ executable: URL, _ arguments: [String], in folder: URL, timeout: TimeInterval) throws -> Bool {
         let process = Process()
         process.executableURL = executable
-        // Safe mode leaves out the user’s hooks, plugins and connectors, which this doesn’t need.
-        process.arguments = ["-p", "--output-format", "json", "--safe-mode", "--strict-mcp-config", "--resume", file.path,
-                             "--fork-session", "--session-id", id.uuidString.lowercased(), "/rename " + CodexImport.title(handoff)]
-        // Claude files a session under the folder it was started in.
-        process.currentDirectoryURL = handoff.folder
+        // Safe mode leaves out the user’s hooks, plugins and connectors, which these commands don’t need.
+        process.arguments = ["-p", "--output-format", "json", "--safe-mode", "--strict-mcp-config"] + arguments
+        process.currentDirectoryURL = folder
         process.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") && !$0.key.hasPrefix("ANTHROPIC") }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -57,10 +64,7 @@ enum ClaudeImport {
         try process.run()
         let finished = ended.wait(timeout: .now() + timeout) == .success
         if !finished { kill(process.processIdentifier, SIGKILL) }
-        guard finished, process.terminationStatus == 0, isStored(id, in: store) else {
-            throw DesktopFailure("Claude couldn’t store this conversation.")
-        }
-        return id
+        return finished && process.terminationStatus == 0
     }
 
     private static func isStored(_ id: UUID, in store: URL) -> Bool {

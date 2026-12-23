@@ -58,7 +58,7 @@ With Assemble you click **Open in Claude** or **Open in Codex**, and the convers
   <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data: usage bars and reset times for two saved Codex accounts.">
 </picture>
 
-Switching Codex accounts also changes the login of the Codex command line. Usage can be cached or estimated. For a full Claude reading, choose **Open and sync** and allow Accessibility access when asked.
+Switching Codex accounts also changes the login of the Codex command line. Usage can be cached or estimated. The Claude account your Claude Code is signed in to updates by itself. For a full reading of another Claude account, choose **Open and sync** and allow Accessibility access when asked.
 
 ## Benchmarks
 

@@ -9,6 +9,7 @@ enum ImportTests {
         try waitsForTheNextRequest()
         try storesClaudeSessions(at: root.appendingPathComponent("claude import"))
         try findsClaude(at: root.appendingPathComponent("tools"))
+        try readsClaudeCodeUsage(at: root.appendingPathComponent("code usage"))
         try readsOnlyChangedFiles(at: root.appendingPathComponent("rescan"))
         print("Codex import transcripts, Claude sessions, onward handoffs, importer replies and the waiting prompt passed")
     }
@@ -201,6 +202,49 @@ enum ImportTests {
         check(title() == "Fifth", "A file that could not be read is tried again.")
         try manager.removeItem(at: file)
         check(SessionDiscovery.scan(homes: [home], includeTitles: true).sessions.isEmpty)
+    }
+
+    private static func readsClaudeCodeUsage(at root: URL) throws {
+        let manager = FileManager.default, file = root.appendingPathComponent(".claude.json")
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        func config(cache account: String = "X", at time: Int = 5_000_000, short: String = #"{"utilization":50,"resets_at":"1970-01-01T03:00:00+00:00"}"#) -> String {
+            #"{"oauthAccount":{"accountUuid":"X","organizationUuid":"A"},"cachedUsageUtilization":{"accountUuid":"\#(account)","fetchedAtMs":\#(time),"# +
+            #""utilization":{"five_hour":\#(short),"seven_day":{"utilization":16.6,"resets_at":"1970-01-05T00:00:00.500+00:00"},"seven_day_opus":null}}}"#
+        }
+        func write(_ text: String) throws { try Data(text.utf8).write(to: file, options: .atomic) }
+        check(ClaudeCodeUsage.read(file) == nil)
+        try write(config())
+        let first = ClaudeCodeUsage.read(file)
+        check(first?.scope == "X.A" && first?.reading.sampled == Date(timeIntervalSince1970: 5000))
+        check(first?.reading.short == Limit(50, reset: Date(timeIntervalSince1970: 10_800)))
+        check(first?.reading.weekly?.used == 17 && first?.reading.weekly?.reset != nil)
+        try write(config(short: #"{"utilization":0,"resets_at":null}"#))
+        check(ClaudeCodeUsage.read(file)?.reading.short?.inactive == true, "A session starts with the first message.")
+        try write(config(cache: "Y"))
+        check(ClaudeCodeUsage.read(file) == nil, "Usage of the account signed in before is not this account’s.")
+
+        // Like Claude Code, it stores the new usage in its own file.
+        try write(config())
+        let tool = root.appendingPathComponent("claude")
+        try ("#!/bin/sh\nprintf '%s\\n' \"$@\" > '\(root.path)/call'\ncat > '\(file.path)' <<'END'\n" + config(at: 6_000_000) + "\nEND\n")
+            .write(to: tool, atomically: true, encoding: .utf8)
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tool.path)
+        let call = root.appendingPathComponent("call")
+        check(ClaudeCodeUsage.refresh(for: ["Z.B"], executable: tool, file: file) == nil && !manager.fileExists(atPath: call.path),
+              "Claude Code is only asked about an account that is listed.")
+        let fresh = ClaudeCodeUsage.refresh(for: ["X.A"], executable: tool, file: file)
+        check(fresh?.reading.sampled == Date(timeIntervalSince1970: 6000))
+        let arguments = try String(contentsOf: call, encoding: .utf8).split(separator: "\n").map(String.init)
+        check(arguments.last == "/usage" && arguments.contains("--no-session-persistence") && arguments.contains("--safe-mode"))
+
+        // A saved reading keeps the account’s name, and an older one never replaces a newer one.
+        let id = UUID().uuidString, key = ClaudeSync.key(id, "X.A")
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        UserDefaults.standard.set(try JSONEncoder().encode(ClaudeReading(email: "a@example.org")), forKey: key)
+        ClaudeSync.save(fresh!, for: id)
+        ClaudeSync.save(first!, for: id)
+        let saved = try JSONDecoder().decode(ClaudeReading.self, from: UserDefaults.standard.data(forKey: key)!)
+        check(saved.email == "a@example.org" && saved.sampled == Date(timeIntervalSince1970: 6000) && saved.short?.used == 50)
     }
 
     private static func findsClaude(at root: URL) throws {

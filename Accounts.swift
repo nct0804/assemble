@@ -479,7 +479,7 @@ struct AccountsView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if section == .accounts {
-                refreshButton(client == .claude ? "Check local usage for all Claude accounts" : "Refresh usage",
+                refreshButton(client == .claude ? "Check usage for all Claude accounts" : "Refresh usage",
                               running: client == .claude ? owner.refreshingClaudeUsage : owner.refreshingUsage) {
                     if client == .claude {
                         now = Date()

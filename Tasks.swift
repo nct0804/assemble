@@ -78,6 +78,12 @@ struct TaskRecord: Codable, Identifiable, Equatable {
             .sorted { ($0.updated, $0.file.path) > ($1.updated, $1.file.path) }
     }
 
+    // The other sessions of this session’s task.
+    func linked(to session: LocalSession, in sessions: [LocalSession]) -> [LocalSession] {
+        guard let task = task(for: session) else { return [] }
+        return self.sessions(of: task, in: sessions).filter { SessionRef($0) != SessionRef(session) }
+    }
+
     func latest(of task: TaskRecord, client: Client? = nil, in sessions: [LocalSession]) -> LocalSession? {
         self.sessions(of: task, in: sessions).first { client == nil || $0.home.client == client }
     }

@@ -139,6 +139,8 @@ enum TaskTests {
             precondition(restarted.latest(of: linked, in: [a, c, b])?.uuid == c.uuid)
             precondition(restarted.latest(of: linked, client: second.home.client, in: [a, c, b])?.uuid == b.uuid)
             precondition(restarted.latest(of: linked, client: second.home.client, in: [a, c]) == nil)
+            precondition(restarted.linked(to: a, in: [a, c, b]).map(\.uuid) == [c.uuid, b.uuid], "A session is not linked to itself.")
+            precondition(restarted.linked(to: a, in: [a]).isEmpty, "Deleted sessions are not counted.")
 
             // A second handoff from the same session is another branch of the same task.
             try check(restarted.begin(from: a).id == task.id)

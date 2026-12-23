@@ -246,7 +246,7 @@ struct SessionsView: View {
 
     private func row(_ session: LocalSession) -> some View {
         let state = state(session)
-        let title = (showTitles ? session.title : nil) ?? "Session " + session.uuid.uuidString.prefix(8)
+        let title = name(session)
         let blocked = state == .unavailable || state == .duplicate
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
@@ -294,12 +294,16 @@ struct SessionsView: View {
                         .help(session.updated.formatted(date: .complete, time: .shortened))
                         .accessibilityLabel(session.updated.formatted(date: .abbreviated, time: .shortened))
                 }
-                ForEach(linkedAgents(session), id: \.self) { agent in
-                    Label(agent.agentName, systemImage: "link").fixedSize().padding(.leading, 4)
-                        .help("This task also has a \(agent.agentName) session")
-                        .accessibilityLabel("Task also has a \(agent.agentName) session")
+                let inWorktree = session.workspace.path != session.project.path
+                // A count, because an agent’s name here reads like the agent of this session.
+                let linked = tasks.linked(to: session, in: result?.sessions ?? [])
+                // The running label leaves room for one more, and the worktree matters more then.
+                if !linked.isEmpty && !(state == .running && inWorktree) {
+                    Label("\(linked.count) linked", systemImage: "link").fixedSize().padding(.leading, 4)
+                        .help("Same task:\n" + linked.map { "\(name($0)), \($0.home.client.agentName)" }.joined(separator: "\n"))
+                        .accessibilityLabel("\(linked.count) linked \(linked.count == 1 ? "session" : "sessions")")
                 }
-                if session.workspace.path != session.project.path {
+                if inWorktree {
                     Label(session.workingDirectory.lastPathComponent, systemImage: "arrow.triangle.branch")
                         .lineLimit(1).truncationMode(.middle).padding(.leading, 4)
                         .help("Worktree: " + session.workingDirectory.path)
@@ -312,9 +316,8 @@ struct SessionsView: View {
         }
     }
 
-    private func linkedAgents(_ session: LocalSession) -> [Client] {
-        let clients = Set(tasks.task(for: session)?.sessions.map(\.client) ?? [])
-        return Client.allCases.filter { $0 != session.home.client && clients.contains($0) }
+    private func name(_ session: LocalSession) -> String {
+        (showTitles ? session.title : nil) ?? "Session " + session.uuid.uuidString.prefix(8)
     }
 
     @ViewBuilder private func actions(_ session: LocalSession, title: String, state: RowState) -> some View {

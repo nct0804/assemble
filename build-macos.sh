@@ -27,7 +27,8 @@ cp docs/brand/Assemble.icns docs/brand/MenuMark.pdf "$contents/Resources/"
 for arch in arm64 x86_64; do
     swiftc -O -target "$arch-apple-macos14.0" -module-cache-path .build/modules \
         Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift \
-        SessionsView.swift SessionActivity.swift Tasks.swift CompressedSessions.swift CodexImport.swift ClaudeImport.swift -o "$scratch/$arch"
+        SessionsView.swift SessionActivity.swift Tasks.swift CompressedSessions.swift CodexImport.swift ClaudeImport.swift \
+        ClaudeCodeUsage.swift -o "$scratch/$arch"
 done
 lipo -create "$scratch/arm64" "$scratch/x86_64" -output "$contents/MacOS/Assemble"
 cat > "$contents/Info.plist" <<'PLIST'
