@@ -42,7 +42,7 @@ flowchart LR
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/charts/idle-dark.svg">
-  <img src="../docs/charts/idle-light.svg" width="100%" alt="Processor use over 72 seconds. Last build: 17.45% of a core open, 19.12% closed, 283 MB. This release: 0.16% open, 0.03% closed, 101 MB.">
+  <img src="../docs/charts/idle-light.svg" width="100%" alt="Processor use over 72 seconds. Last build: 17.45% of a core open, 19.12% closed, 190 MB of memory at peak. This release: 0.16% open, 0.03% closed, 53 MB.">
 </picture>
 
 ## Key findings

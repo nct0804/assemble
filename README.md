@@ -24,7 +24,7 @@ With Assemble you click **Open in Claude** or **Open in Codex**, and the convers
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/sessions-dark.png">
-  <img src="docs/charts/sessions-light.png" width="100%" alt="The Sessions tab with sample data. Two projects and two conversations show Running, one in Claude Code and one in Codex. Each conversation has a Continue button and a button that opens it in the other agent.">
+  <img src="docs/charts/sessions-light.png" width="100%" alt="The Sessions tab with sample data. Two conversations are marked as running, one in Claude Code and one in Codex, and each project names the agents at work in it. Each conversation has a Continue button and a button that opens it in the other agent.">
 </picture>
 
 ## Why Assemble
@@ -76,7 +76,7 @@ Handing work over is easy to claim and hard to check. So we asked the next agent
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/idle-dark.svg">
-  <img src="docs/charts/idle-light.svg" width="100%" alt="Processor use over 72 seconds. Last build: 17.45% of a core open, 19.12% closed, 283 MB. This release: 0.16% open, 0.03% closed, 101 MB.">
+  <img src="docs/charts/idle-light.svg" width="100%" alt="Processor use over 72 seconds. Last build: 17.45% of a core open, 19.12% closed, 190 MB of memory at peak. This release: 0.16% open, 0.03% closed, 53 MB.">
 </picture>
 
 **What these numbers don’t show.** The tests ran on one Mac, mostly once each, so read them as direction rather than statistics. A conversation that opens ready to use costs slightly more on its first turn than a pasted message: 6.2 instead of 4.9 credits in Codex, $0.31 instead of $0.27 in Claude.

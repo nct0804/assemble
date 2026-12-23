@@ -194,6 +194,11 @@ enum ImportTests {
         check(title() == "Third")
         try write("Fourth", at: date.addingTimeInterval(1))
         check(title() == "Fourth")
+        try write("Fifth", at: date.addingTimeInterval(2))
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        check(title() == nil)
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        check(title() == "Fifth", "A file that could not be read is tried again.")
         try manager.removeItem(at: file)
         check(SessionDiscovery.scan(homes: [home], includeTitles: true).sessions.isEmpty)
     }

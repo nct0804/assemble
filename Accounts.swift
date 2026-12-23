@@ -149,15 +149,52 @@ struct CompactLabelStyle: LabelStyle {
     }
 }
 
+// Names the agent that is working on a turn. Color repeats the name, and never replaces it.
 struct RunningLabel: View {
+    let agent: Client
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        Label {
-            Text("Running").foregroundStyle(.primary)
-        } icon: {
-            Image(systemName: "ellipsis.circle.fill").foregroundStyle(Color.accentColor)
+        let tint = agent.tint(scheme)
+        HStack(spacing: 5) {
+            Circle().fill(tint).frame(width: 6, height: 6)
+            Text("Running in ").foregroundColor(.primary) + Text(agent.agentName).bold().foregroundColor(tint)
         }
-        .labelStyle(CompactLabelStyle()).fixedSize()
-        .help("The agent is working on a turn").accessibilityLabel("Agent running")
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(tint.opacity(scheme == .dark ? 0.16 : 0.11), in: Capsule())
+        .fixedSize()
+        .help("\(agent.agentName) is working on a turn")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Running in \(agent.agentName)")
+    }
+}
+
+struct RunningAgents: View {
+    let agents: [Client]
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(agents, id: \.self) { agent in
+                HStack(spacing: 4) {
+                    Circle().frame(width: 6, height: 6)
+                    Text(agent.title).fontWeight(.semibold)
+                }
+                .foregroundStyle(agent.tint(scheme))
+            }
+        }
+        .fixedSize()
+        .help("Running in " + names).accessibilityElement(children: .ignore).accessibilityLabel("Running in " + names)
+    }
+
+    private var names: String { agents.map(\.agentName).joined(separator: " and ") }
+}
+
+struct OpenInLabel: View {
+    let destination: Client
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Text("Open in ") + Text(destination.title).bold().foregroundColor(destination.tint(scheme))
     }
 }
 
@@ -190,6 +227,13 @@ struct Notice<Actions: View>: View {
 
 extension Client {
     var agentName: String { self == .codex ? "Codex" : "Claude Code" }
+
+    func tint(_ scheme: ColorScheme) -> Color {
+        switch self {
+        case .codex: scheme == .dark ? Color(red: 0.52, green: 0.74, blue: 1) : Color(red: 0.08, green: 0.36, blue: 0.78)
+        case .claude: scheme == .dark ? Color(red: 0.95, green: 0.62, blue: 0.46) : Color(red: 0.66, green: 0.28, blue: 0.13)
+        }
+    }
 }
 
 extension Date {

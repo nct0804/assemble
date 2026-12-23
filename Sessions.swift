@@ -597,6 +597,8 @@ enum SessionDiscovery {
                 return known.session
             }
             let session = read(file, in: home, includeTitle: includeTitle, codexTitles: codexTitles)
+            // A file that can’t be read right now may be readable at the next refresh, without having changed.
+            guard session != nil || prefix(of: file, count: 1) != nil else { return nil }
             lock.withLock {
                 entries[file] = Entry(updated: updated, size: size, includeTitle: includeTitle, codexTitle: title, session: session)
             }
@@ -631,9 +633,11 @@ enum SessionDiscovery {
                 if let rollout = compressedRollout(file, titles: titles) { rollouts.append(rollout) }
                 continue
             }
-            guard home.client == .codex || depth == 2, file.pathExtension == "jsonl",
-                  let session = reads.session(file, in: home, includeTitle: includeTitles, codexTitles: titles) else { continue }
-            sessions.append(session)
+            guard home.client == .codex || depth == 2, file.pathExtension == "jsonl" else { continue }
+            // The first scan reads the start of every transcript. Without a pool, all of it stays in memory until the end.
+            autoreleasepool {
+                if let session = reads.session(file, in: home, includeTitle: includeTitles, codexTitles: titles) { sessions.append(session) }
+            }
         }
         // Keep readable sessions even if a nested directory was inaccessible.
         return failed && sessions.isEmpty ? nil : sessions

@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA, DOCS = ROOT / "benchmarks/data", ROOT / "docs"
 OUT = DOCS / "charts"
 THEMES = {
-    "light": dict(ink="#0f1412", soft="#5c6661", line="#d5dbd8", faint="#eef1ef", main="#1c7a54", other="#b3bcb7", claude="#dd5f43", codex="#8d6cc4"),
-    "dark": dict(ink="#f0f4f2", soft="#99a39e", line="#333b38", faint="#1b2220", main="#57c492", other="#56605b", claude="#f07a5e", codex="#c3a5ee"),
+    "light": dict(ink="#0f1412", soft="#5c6661", line="#d5dbd8", faint="#eef1ef", main="#1c7a54", other="#b3bcb7", claude="#a84721", codex="#145cc7"),
+    "dark": dict(ink="#f0f4f2", soft="#99a39e", line="#333b38", faint="#1b2220", main="#57c492", other="#56605b", claude="#f29e75", codex="#85bdff"),
 }
 W = 1000
 ROBOT = ["....XX....", "....XX....", ".XXXXXXXX.", ".X......X.", "XX.X..X.XX", "XX......XX", ".XXXXXXXX."]
@@ -128,7 +128,7 @@ def callouts(f, scale, edge, notes, right=True):
 def sessions(f):
     scale = screenshot(f, "sessions", 0, 500, 558)
     callouts(f, scale, 500, [
-        (162, "See who is still working", ["Running shows on every project and every", "conversation, for both agents."]),
+        (162, "See who is still working", ["Each running conversation names its agent,", "and so does its project."]),
         (227, "Move it with one click", ["Open in Codex, or Open in Claude. The other", "agent has the conversation. Keep typing."]),
         (345, "The original stays", ["It is never changed. The new conversation", "says where it came from."]),
         (486, "One list for both agents", ["Every local conversation, grouped by project,", "with search."])])
@@ -272,7 +272,7 @@ def idle(f):
         f.text(806, y, name, 15, weight=600)
         f.mono(806, y + 23, f"{perf[f'CPU with the Sessions tab open ({keys})']:g}% open", 13, "ink")
         f.mono(806, y + 42, f"{perf[f'CPU with the window closed ({keys})']:g}% closed", 13, "ink")
-        f.mono(806, y + 61, f"{perf[f'Memory ({keys})']:.0f} MB of memory", 13, "ink")
+        f.mono(806, y + 61, f"{perf[f'Memory ({keys})']:.0f} MB peak memory", 13, "ink")
     f.note(366, "Method.", ["Both builds side by side with 271 real sessions. The line is one recording from launch, one point every",
                             "2 s. The averages on the right are from a separate run. Data: app-cpu-trace.csv, performance.csv"])
     f.save("idle")

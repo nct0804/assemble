@@ -204,7 +204,9 @@ struct SessionsView: View {
         let name = loose ? "No project" : project.lastPathComponent.isEmpty ? "/" : project.lastPathComponent
         let parent = loose ? "Started without a folder" : project.deletingLastPathComponent().abbreviatedPath
         let waiting = sessions.contains { queue.pending[$0.id] != nil }
-        let running = sessions.contains { queue.activity[$0.id] == .running }
+        let running = Client.allCases.filter { client in
+            sessions.contains { $0.home.client == client && queue.activity[$0.id] == .running }
+        }
         return Button { toggle(project) } label: {
             HStack(spacing: 8) {
                 Text(name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle).layoutPriority(1)
@@ -213,7 +215,7 @@ struct SessionsView: View {
                 Spacer(minLength: 0)
                 Group {
                     if waiting { Label("Waiting", systemImage: "hourglass") }
-                    else if running { RunningLabel() }
+                    else if !running.isEmpty { RunningAgents(agents: running) }
                     else if let updated = sessions.first?.updated { Text(updated.relativeLabel) }
                 }
                 .font(.caption).foregroundStyle(.secondary).labelStyle(CompactLabelStyle()).fixedSize()
@@ -283,11 +285,11 @@ struct SessionsView: View {
             }
         case .ready, .running:
             HStack(spacing: 4) {
-                Text(session.home.client.agentName).fixedSize().help(session.home.label)
-                Text("·").accessibilityHidden(true)
                 if state == .running {
-                    RunningLabel()
+                    RunningLabel(agent: session.home.client)
                 } else {
+                    Text(session.home.client.agentName).fixedSize().help(session.home.label)
+                    Text("·").accessibilityHidden(true)
                     Text(session.updated.relativeLabel).fixedSize()
                         .help(session.updated.formatted(date: .complete, time: .shortened))
                         .accessibilityLabel(session.updated.formatted(date: .abbreviated, time: .shortened))
@@ -332,7 +334,7 @@ struct SessionsView: View {
                     .controlSize(.small)
                     .help("Open this conversation in \(session.home.client.agentName)\(wait)")
                     .accessibilityLabel("Continue \(title)")
-                Button("Open in \(destination.title)") { continueSession(session, destination: destination) }
+                Button { continueSession(session, destination: destination) } label: { OpenInLabel(destination: destination) }
                     .buttonStyle(QuietButtonStyle()).font(.caption)
                     .help("Bring this conversation into \(destination.title) Desktop as earlier turns" + wait)
                     .accessibilityLabel("Open in \(destination.title), \(title)")
