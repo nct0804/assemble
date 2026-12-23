@@ -83,9 +83,50 @@ Every experiment behind [the benchmark data](README.md), in the order it ran. Da
 **Result:** Assemble imported 18 turns of a long Claude session in 0.13 s, in the right folder, with the task link intact. The first request cost 29,345 tokens. Codex named the conversation after the import note rather than the Claude title.
 **Decision:** v7.1 names the conversation "<Claude title> (from Claude)" with `thread/name/set` right after the import, checked against the real Codex folder. The 415,268 input tokens of that first turn came from the 8 tool calls the agent made for the user's open-ended message, each rereading about 50,000 tokens of mostly cached context, not from the import.
 
+## E14. Repeated prompt-vs-import A/B (21 Dec, runs P1–P4)
+
+**Question:** on one fixed model, which first turn costs less: the imported conversation or the pasted prompt?
+**Setup:** run by Codex. The H8 session, gpt-6.3-astra at medium, six questions with a no-tools instruction, four pairs in alternating order. Import: an ephemeral `thread/fork` of an imported thread with `excludeTurns`. Prompt: an ephemeral `thread/start` with the v7 prompt. Reviewed against the raw result files.
+**Result:** both scored 5/6 in every run; the missed question was about a detail the excerpts leave out. Total input was close (import 23,641–27,275, prompt 24,961–28,545), and the second run of each pair was about 3,600 tokens larger whichever method it used. The difference is caching: the prompt reused 11,520 cached tokens of Codex's own instructions every time, while an imported thread starts with the old turns, so that shared beginning no longer matches and nothing is cached. The same holds in Codex Desktop: the first turn of both imported threads (H10, H11) had 0 cached tokens, the pasted prompt (H9) 13,056. P4's import was almost fully cached only because it repeated P2's fork. Leaving P4 out and pricing at the rate card (cached input at 1/20), the first turn costs about 4.9–5.7 credits imported and 3.0–3.7 pasted. Later turns are cached either way.
+**Decision:** the cost gap is one first turn per handoff, about 2 credits on Astra. It does not settle the default by itself; E15 was the open question.
+
+## E15. Does the v7 prompt make the agent wait? (21 Dec, runs W1–W4)
+
+**Question:** H9 cost 198,307 tokens because the prompt told the agent to verify results. Does the v7 wording ("if the user added no request, say where the work stands and wait") stop that?
+**Setup:** the prompt alone, no user request, sent with `codex exec --ephemeral -s read-only --json`, gpt-6.3-astra at medium. W1, W2: the H8 session with the v7 wording. W3: this project's own Claude session. W4: the H8 session with the v6.1 wording as a control.
+**Result:** with v7 wording all three runs ran no command, answered in two sentences of where the work stood and stopped: 29,865–30,542 input tokens, 11,136 cached, 6–7 s, about 4.0 credits. With the v6.1 wording the agent read its memories, ran git and the GitLab CLI, tried the browser and took 32 s: 246,830 input tokens, about 8.7 credits.
+**Decision:** the wording, not the method, caused H9's cost. With v7 wording a pasted prompt is now the cheapest first turn (about 4.0 credits against about 5.7 imported). The import still shows the earlier turns in Codex's sidebar; whether that is worth about 1.7 credits per handoff is a product decision.
+
+## E16. Switching back and forth (21–22 Dec, chains A–C)
+
+**Question:** when a user keeps switching between Claude and Codex, what does each switch cost in time and tokens, and does context survive?
+**Setup:** a small Python project built over five hops, Claude → Codex → Claude → Codex → Claude. Each hop did real work and planted one fact (no numpy because there is no pip; Lan's exact 'empty input' message; unittest because CI has no pytest; sample variance because of STDEV.S; version 0.3.0 "Heron"). Hop 5 asked six questions without tools. Three chains ran in parallel: A opens a new session with the full prompt every hop; B opens a session the first time and later returns to it with only what happened elsewhere (a delta); C imports into Codex and prompts into Claude. `claude -p` with Sonnet and the user's settings; `codex exec` with gpt-6.3-astra at medium in a separate CODEX_HOME. Both CLIs report cumulative usage when a session is resumed, so each hop's own usage was computed from the difference.
+**Result:** all three chains answered 6/6 and ended with passing tests. Building a prompt or delta took 5–40 ms, an import 0.4–3.2 s; agent time did not depend on the method. The prompt grew from 1,258 to 3,458 characters over four handoffs and stays under the 14,000 budget; deltas were 848–1,256. The handoff text is not what costs: a new session is. A new Claude session wrote 65,000–88,000 tokens to the cache (about $0.27–0.37; "Reply with OK." alone cost $0.35); a new Codex session left about 16,000 tokens uncached (about 4.9 credits per working hop, 6.2 when imported). Returning to the existing session with a delta cost $0.04–0.05 on Claude and 1.7 credits on Codex, 5–8 times less. Six minutes later both caches were still warm (Claude $0.016, Codex 0.31 credits for "Reply with OK."). After 65 minutes Claude wrote the whole 91,000-token context again, $0.37, as much as a new session; on a longer session it would cost more. A later run measured Codex: after more than an hour only its shared 9,472-token prefix was cached, and "Reply with OK." cost 5.5–5.6 credits against 3.2 in a new session. Claude after more than an hour cost $0.33. Probes timed from a warm-up: Claude after 30 minutes was partly cached ($0.17, about half a new session); Codex after 45 minutes was partly cached (4.24 credits, more than a new session); Codex after 20 minutes failed because the active account had no credits. The user was switching Codex accounts during these probes, and prompt caches are likely kept per account, so the Codex timings are uncertain.
+**Decision:** a prompt in a new session is the one method every agent supports, and costs about the same however long the session is. Returning to the agent's earlier session with a delta is worth adding where an agent supports it, but only while its cache is verified warm: within 10 minutes of that session's last turn (6 minutes measured warm on both), on the same account. Otherwise a new session with the prompt is cheaper or equal.
+
+## E17. Codex → Claude without a prompt (22 Dec)
+
+**Question:** can the user open a Codex conversation in Claude and simply keep typing, with no handoff prompt?
+**Survey:** `session-migrate`, `casr` and `resume-from` all convert a transcript into a new native session instead of a prompt; `resume-from` also trims it to a token budget. Claude Desktop accepts `claude://resume?session=<id>` and imports that CLI session. OpenCode has an official `opencode import <file>`. No official Antigravity importer was found; third-party tools write its database directly.
+**Setup:** the Codex session of chain A, hop 4, written as Claude turns with the app's own excerpts. `claude -p --resume <file> --fork-session --session-id <id> "/rename <title>"` then makes Claude store the session itself. OpenCode was tried with a two-message file in a separate data folder.
+**Result:** Claude stored a named session in 1.0 s with `--safe-mode --strict-mcp-config`, without a model call. The quiz scored 6/6 for $0.309, against $0.267 for the prompt; continuing the stored session by ID cost $0.274. Assemble can read the session and hand it on. OpenCode imported and listed its session. Claude reported all of its cache writes as one-hour entries.
+**Follow-up (23 Dec):** Claude Desktop imported the stored session from the link (its log confirms it). The app's own code stored a real Codex conversation (137 MB, 159 messages) in 2.5 s as 44 turns. Asked for the goal, the latest result and the next step, Claude answered all three correctly without tools: $0.051 in safe mode, so not comparable with the costs above.
+**Not tested:** how stable resuming from a file path is, which Claude's help does not document.
+**Decision:** native turns replace the prompt in both directions; the prompt stays as the fallback (ADR 0012).
+
+## E18. What Assemble costs while it runs (23 Dec)
+
+**Question:** is the app light enough to stay in the menu bar all day?
+**Setup:** the last published build (commit 0957771) and the new one, side by side on the same 271 local sessions, with one agent at work. The Sessions tab was open for 24 seconds of measured CPU time, then the window was closed for 32 seconds, which includes a refresh.
+**Result:** the old build used 17.5% of a core with the list open and 19.1% with the window closed. A pulsing icon redrew the window without end, the closed window kept refreshing, and every refresh read every transcript. The build also ran without compiler optimization. The new build used 0.16% and 0.03%, and 101 MB of memory instead of 283 MB. A refresh takes 0.054 s of CPU instead of 2.34 s; the first one takes 1.7 s. Preparing a handoff from the two largest transcripts (198 and 154 MB) takes 2.0 and 1.2 s.
+**Second run:** both builds were recorded every 2 s for 72 s from launch (`app-cpu-trace.csv`). The old build stayed near 18% with the window open and kept waking for refreshes after it closed; the new one returned to 0% after each scan.
+**Decision:** no endless animation, no work while the window is closed, only changed transcripts are read again, and release builds are optimized.
+
 ## Open questions
 
-- Repeat the A/B and the H9/H10 comparison several times on one fixed model.
+- Find where Codex and Claude caches expire between 10 and 45 minutes, on one fixed account; check whether a Codex account switch drops the cache.
+
+- Repeat E15 on a session that ends mid-task, where "wait" competes with unfinished work.
 - Codex's own limit for prompt links near 14,000 characters has not been tested.
-- Claude has no importer, so Codex → Claude still uses a prompt; its first-request cost (about 128,000–135,000 tokens in two handoffs) has not been broken down into connectors, skills and prompt.
+- The first-request cost of a handoff to Claude (about 128,000–135,000 tokens in two handoffs) has not been broken down into connectors, skills and prompt.
 - Measure how much turning off unused connectors saves on each client.

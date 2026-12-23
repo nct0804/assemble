@@ -8,4 +8,4 @@ Codex recognizes the excerpts as earlier turns rather than a new request, so it 
 
 The prompt also no longer asks the agent to verify results before the user asks for anything. It carries out a request the user adds to the message, and otherwise says where the work stands and waits.
 
-The importer is an experimental part of the app server. If it is missing or fails, Switchin’ prepares the prompt as before. Codex keeps a record of imported files in its own folder. Every import uses a new file name, so each handoff creates a new conversation. There is no importer in the other direction, so handoffs to Claude keep using the prompt.
+The importer is an experimental part of the app server. If it is missing or fails, Switchin’ prepares the prompt as before. Codex keeps a record of imported files in its own folder. Every import uses a new file name, so each handoff creates a new conversation. Handoffs to Claude are described in ADR 0012.

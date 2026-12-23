@@ -150,14 +150,11 @@ struct CompactLabelStyle: LabelStyle {
 }
 
 struct RunningLabel: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         Label {
             Text("Running").foregroundStyle(.primary)
         } icon: {
             Image(systemName: "ellipsis.circle.fill").foregroundStyle(Color.accentColor)
-                .symbolEffect(.pulse, isActive: !reduceMotion)
         }
         .labelStyle(CompactLabelStyle()).fixedSize()
         .help("The agent is working on a turn").accessibilityLabel("Agent running")
@@ -753,7 +750,7 @@ struct AccountsView: View {
                 case .sessions:
                     SessionsView(profiles: owner.profiles, claudeAccounts: owner.accounts(for: .claude),
                                  queue: owner.queue, tasks: owner.tasks,
-                                 error: $sessionError, refresh: sessionRefresh,
+                                 error: $sessionError, refresh: sessionRefresh, isVisible: owner.popoverOpen,
                                  openClaudeSession: owner.openClaudeSession)
                 case .settings: MarginScroll { preferences }.frame(maxHeight: 470)
                 }

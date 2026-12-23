@@ -13,6 +13,8 @@ struct SessionsView: View {
     // Owned by the popover, so a continuation that fails after this view closes is still reported.
     @Binding var error: String
     var refresh = 0
+    // A closed popover keeps its views, so they need to be told.
+    let isVisible: Bool
     let openClaudeSession: @MainActor (LocalSession) async throws -> Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("discoverSessions") private var discover = true
@@ -31,6 +33,7 @@ struct SessionsView: View {
         let titles: Bool
         let enabled: Bool
         let refresh: Int
+        let visible: Bool
     }
 
     // Every action shares one column, so buttons line up from row to row.
@@ -91,8 +94,9 @@ struct SessionsView: View {
                 }
             }
         }
-        .task(id: Scan(profiles: profiles.map(\.id), titles: showTitles, enabled: discover, refresh: refresh)) {
-            guard discover else { result = nil; return }
+        .task(id: Scan(profiles: profiles.map(\.id), titles: showTitles, enabled: discover, refresh: refresh, visible: isVisible)) {
+            guard discover else { result = nil; SessionDiscovery.forget(); return }
+            guard isVisible else { return }
             let homes = SessionHome.local(profiles: profiles)
             let titles = showTitles
             repeat {
@@ -330,8 +334,7 @@ struct SessionsView: View {
                     .accessibilityLabel("Continue \(title)")
                 Button("Open in \(destination.title)") { continueSession(session, destination: destination) }
                     .buttonStyle(QuietButtonStyle()).font(.caption)
-                    .help((destination == .codex ? "Bring this conversation into Codex Desktop as earlier turns"
-                           : "Open \(destination.title) Desktop with this conversation’s context prefilled") + wait)
+                    .help("Bring this conversation into \(destination.title) Desktop as earlier turns" + wait)
                     .accessibilityLabel("Open in \(destination.title), \(title)")
             }
             .disabled(isOpening)

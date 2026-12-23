@@ -1,0 +1,31 @@
+chain,hop,agent,method,handoff_units,build_seconds,agent_seconds,claude_cache_write,claude_cache_read,codex_input,codex_cached,codex_uncached,output_tokens,own_cost,cost_unit,tool_or_api_turns,note
+A,1,claude,start,0,0,13.5,88367,77580,,,,1035,0.372,USD,3,Writes stats.py (no numpy: no pip)
+A,2,codex,new+full prompt,1258,0.027,24.3,,,104725,87412,17313,627,4.96,credits,3,Adds mode() and Lan's 'empty input' rule
+A,3,claude,new+full prompt,1852,0.022,17.6,80925,268182,,,,1698,0.368,USD,5,Adds unittest tests (CI has no pytest)
+A,4,codex,new+full prompt,2627,0.042,22.0,,,80536,62252,18284,625,4.9,credits,3,Adds sample variance (STDEV.S) and version 0.3.0 Heron
+A,5,claude,new+full prompt,3458,0.025,7.4,65543,12092,,,,389,0.267,USD,1,"Six-question quiz, no tools: 6/6"
+B,1,claude,start,0,0,17.8,89382,167030,,,,1563,0.39,USD,4,Writes stats.py (no numpy: no pip)
+B,2,codex,new+full prompt,1309,0.026,21.9,,,78096,61021,17075,634,4.66,credits,3,Adds mode() and Lan's 'empty input' rule
+B,3,claude,resume+delta,848,0.017,11.4,5152,180463,,,,1127,0.05,USD,3,Adds unittest tests (CI has no pytest)
+B,4,codex,resume+delta,1256,0.03,20.6,,,83169,81332,1837,542,1.72,credits,3,Adds sample variance (STDEV.S) and version 0.3.0 Heron
+B,5,claude,resume+delta,1015,0.018,7.3,6458,94534,,,,337,0.039,USD,1,"Six-question quiz, no tools: 6/6"
+C,1,claude,start,0,0,13.2,88746,78017,,,,998,0.373,USD,3,Writes stats.py (no numpy: no pip)
+C,2,codex,import,0,0.386,22.1,,,98276,73310,24966,550,6.28,credits,3,Adds mode() and Lan's 'empty input' rule
+C,3,claude,new+full prompt,1799,0.016,16.4,79766,265138,,,,1409,0.36,USD,5,Adds unittest tests (CI has no pytest)
+C,4,codex,import,0,3.189,19.8,,,75723,49778,25945,519,6.21,credits,3,Adds sample variance (STDEV.S) and version 0.3.0 Heron
+C,5,claude,new+full prompt,3384,0.018,6.6,65486,12092,,,,368,0.267,USD,1,"Six-question quiz, no tools: 6/6"
+base,,claude,Reply with OK. (new session),0,,6.0,86551,0,,,,4,0.346,USD,1,"Fixed cost of a new claude -p session with the user's settings, sonnet"
+base,,codex,Reply with OK. (new session),0,,7.0,,,25044,9472,15572,5,3.21,credits,0,"Fixed cost of a new codex exec session with the user's config, gpt-6.3-astra medium"
+cold,,claude,resume after 6 min (A hop 5 session),0,,4.4,2150,77635,,,,4,0.016,USD,1,"Reply with OK.; cache still warm"
+cold,,codex,resume after 6 min (A hop 4 session),0,,4.4,,,27898,27747,151,5,0.31,credits,0,"Reply with OK.; cache still warm"
+cold,,claude,resume after 65 min (B session),0,,6.2,91196,10184,,,,4,0.366,USD,1,"Reply with OK.; whole context written to the cache again, as much as a new session"
+cold,,codex,resume after 65 min (B session),0,,3.6,,,,,,,,credits,0,"Not measured: the Codex workspace ran out of credits"
+cold,,codex,resume after over 1 h (B session),0,,,,,36985,9472,27513,5,5.6,credits,0,"Reply with OK.; only Codex's shared 9,472-token prefix cached"
+cold,,codex,resume after over 1 h (A hop 4 session),0,,,,,36334,9472,26862,5,5.47,credits,0,"Reply with OK.; only the shared prefix cached"
+cold,,claude,resume after over 1 h (A hop 3 session),0,,,83143,10184,,,,4,0.334,USD,1,"Reply with OK.; whole context written again"
+cold,,codex,resume 20 min after a warm-up (B session),0,,,,,,,,,,credits,0,"Not measured: the active Codex account had no credits at that moment"
+cold,,claude,resume 30 min after a warm-up (A hop 3 session),0,,,41001,97479,,,,4,0.174,USD,1,"Reply with OK.; partly cached, about half the cost of a new session"
+cold,,codex,resume 45 min after a warm-up (A hop 4 session),0,,,,,43324,23296,20028,5,4.24,credits,0,"Reply with OK.; partly cached; the user was switching Codex accounts, and caches are likely per account, so this may understate the cache"
+native,5,claude,native turns from Codex + quiz,0,,4.2,76248,0,,,,375,0.309,USD,1,"Same source and quiz as chain A hop 5 (0.267 USD): 6/6; no handoff prompt"
+native,,claude,store the session with /rename,0,,1.0,0,0,,,,0,0,USD,0,"claude -p --resume <file> --fork-session --safe-mode --strict-mcp-config; no model call; 3.1 s without the two flags"
+native,,claude,continue the stored session by ID,0,,6.8,67511,10184,,,,,0.274,USD,1,"One short question; answered from the earlier turns, no tool call"

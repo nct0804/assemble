@@ -16,7 +16,7 @@
 
 ## Continuing local sessions
 
-Open **Sessions** to see local Codex and Claude Code conversations from the default, configured and saved profile stores. Assemble scans when the tab opens and refreshes it while visible. Shared stores appear once. The list excludes Codex Guardian reviews and subagent runs, plus Claude Code subprocess sessions. Sessions with the same workspace path appear under the same project, and each conversation keeps its own session ID.
+Open **Sessions** to see local Codex and Claude Code conversations from the default, configured and saved profile stores. Assemble scans when the tab opens and refreshes it every 30 seconds while visible. Shared stores appear once. The list excludes Codex Guardian reviews and subagent runs, plus Claude Code subprocess sessions. Sessions with the same workspace path appear under the same project, and each conversation keeps its own session ID.
 
 Codex compresses conversations it has not used for a while. Assemble asks the Codex server bundled with Codex Desktop to read them on this Mac, so they stay in the list and can be continued like any other session. Without Codex Desktop, those older sessions are not listed.
 
@@ -26,7 +26,7 @@ Assemble works with local sessions only. ChatGPT and Claude Chat conversations a
 
 Sessions started without choosing a folder are listed together under **No project**.
 
-Expand a project in **Sessions**, then click **Open in Codex** or **Open in Claude** beside a conversation. Assemble reads the local transcript and keeps the source app running. **Open in Codex** brings excerpts of a Claude conversation into Codex Desktop as earlier turns of a new conversation, named after the original with “(from Claude)”, and opens it there: type your next request. If Codex can’t import it, Assemble prepares a prompt instead. **Open in Claude** preloads recent conversation text in the original workspace: send the prepared prompt. Claude Desktop also asks you to confirm the workspace. Finish or stop any other session still editing the same workspace before sending. A deleted workspace is marked unavailable in Sessions.
+Expand a project in **Sessions**, then click **Open in Codex** or **Open in Claude** beside a conversation. Assemble reads the local transcript and keeps the source app running. **Open in Codex** brings excerpts of a Claude conversation into Codex Desktop as earlier turns of a new conversation, named after the original with “(from Claude)”, and opens it there: type your next request. If Codex can’t import it, Assemble prepares a prompt instead. **Open in Claude** does the same in the other direction: the Codex conversation opens in Claude Desktop as earlier turns, named with “(from Codex)”. If Claude can’t store it, Assemble prepares a prompt for you to send. Claude Desktop may ask you to confirm the workspace. Finish or stop any other session still editing the same workspace before you go on. A deleted workspace is marked unavailable in Sessions.
 
 If the agent is in the middle of a turn, **Continue** and **Open in Codex / Claude** wait for that turn to end and then open automatically. The row shows where the session will open, and **Cancel** stops waiting. Quitting Assemble also cancels the wait. If Assemble can no longer confirm that the turn ended, it opens nothing and tells you. When activity can’t be determined at the start, it continues right away.
 
@@ -34,7 +34,7 @@ Sessions connected by a handoff belong to the same task and show a link icon wit
 
 An account switch that needs to restart Codex or Claude asks first. Cancel if you need to finish or stop active work in that app.
 
-Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Assemble keeps the index in memory while Sessions is open. Links between sessions of one task are saved in `~/Library/Application Support/Switchin/tasks.json` as IDs, dates and the project path, without titles or messages. It leaves transcripts and provider-managed memory at their existing locations.
+Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Assemble keeps the index in memory only. Links between sessions of one task are saved in `~/Library/Application Support/Switchin/tasks.json` as IDs, dates and the project path, without titles or messages. It leaves transcripts and provider-managed memory at their existing locations.
 
 ## Reading usage
 
@@ -55,6 +55,12 @@ Cancel stops waiting and does not add a card. Pending or cancelled sign-in folde
 
 ## Update and uninstall
 
+### Update a downloaded app
+
+1. Quit Assemble from **Settings**.
+2. Download the new version from [Releases](https://github.com/nct0804/assemble/releases) and replace **Assemble** in **Applications**.
+3. Allow it again under **System Settings → Privacy & Security**. macOS may also ask for Accessibility access again, because this version is not signed with an Apple Developer ID.
+
 ### Update a source installation
 
 1. Finish active work and quit Assemble from **Settings**. If your running build is named Switchin’, quit it there first.
@@ -68,7 +74,7 @@ sh install-macos.sh
 open /Applications/Assemble.app
 ```
 
-If you are updating from Switchin’, launch the installed Assemble app from Applications. Assemble uses the existing profiles, task links and preferences. For a first installation, follow [Install on macOS](../README.md#install-on-macos).
+If you are updating from Switchin’, launch the installed Assemble app from Applications. Assemble uses the existing profiles, task links and preferences. For a first installation, follow [Install](../README.md#install).
 
 ### Remove the app and keep your profiles
 
@@ -80,7 +86,7 @@ Saved profiles, task links and preferences stay on your Mac for a future reinsta
 
 ### Optional full cleanup
 
-Quit Assemble and any Desktop windows opened under a Assemble profile first. Save anything you want to keep. This step removes saved profile sign-ins, app-managed data and task links.
+Quit Assemble and any Desktop windows opened under an Assemble profile first. Save anything you want to keep. This step removes saved profile sign-ins, app-managed data and task links.
 
 - In Finder, choose **Go → Go to Folder**, open `~/Library/Application Support/`, and move only the **Switchin** folder to Trash. This is the data folder used by Assemble.
 - In Terminal, clear the app’s settings with `defaults delete local.switchin.prototype`. If macOS says the domain does not exist, there are no settings to clear for that identifier.
@@ -96,12 +102,9 @@ The build uses `ASSEMBLE_SIGN_IDENTITY` when set, with `SWITCHIN_SIGN_IDENTITY` 
 After building, run the offline checks for usage and reset times, profile isolation, session discovery and resume routing, compressed Codex transcripts, turn detection and task linking. Live signed-in switching and handoff acceptance require manual checks with the desktop clients.
 
 ```sh
-swiftc -D TESTING -module-cache-path .build/modules \
-  Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift \
-  Sessions.swift SessionsView.swift SessionActivity.swift CompressedSessions.swift Tasks.swift \
-  DesktopTests.swift ActivityTests.swift TaskTests.swift CompressedTests.swift \
-  -o .build/DesktopTests
-.build/DesktopTests
+sh test-macos.sh
 ```
+
+`sh release-macos.sh` packages a build for download, signed ad hoc. Change the version in `build-macos.sh` first.
 
 See [desktop profile verification](adr/0008-desktop-profiles.md) for the optional live test and [glossary](../GLOSSARY.md) for project terminology.

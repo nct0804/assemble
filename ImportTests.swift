@@ -7,7 +7,10 @@ enum ImportTests {
         try readsImporterReplies()
         try namesRenamedConversations(at: root.appendingPathComponent("renamed"))
         try waitsForTheNextRequest()
-        print("Codex import transcripts, onward handoffs, importer replies and the waiting prompt passed")
+        try storesClaudeSessions(at: root.appendingPathComponent("claude import"))
+        try findsClaude(at: root.appendingPathComponent("tools"))
+        try readsOnlyChangedFiles(at: root.appendingPathComponent("rescan"))
+        print("Codex import transcripts, Claude sessions, onward handoffs, importer replies and the waiting prompt passed")
     }
 
     // precondition cannot evaluate a condition that throws.
@@ -102,6 +105,113 @@ enum ImportTests {
         for note in ["Assemble imported", CodexImport.endMark, TaskStore.reference(task), "Summary Claude wrote"] {
             check(!prompt.contains(note), note)
         }
+    }
+
+    // Claude stores the conversation itself, so a stand-in for it records how it is called.
+    @MainActor private static func storesClaudeSessions(at root: URL) throws {
+        let manager = FileManager.default, work = root.appendingPathComponent("work"), store = root.appendingPathComponent("store")
+        try manager.createDirectory(at: work, withIntermediateDirectories: true)
+        func tool(_ name: String, _ body: String) throws -> URL {
+            let file = root.appendingPathComponent(name)
+            try ("#!/bin/sh\n" + body).write(to: file, atomically: true, encoding: .utf8)
+            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+            return file
+        }
+        let content = HandoffContent(folder: work, title: "Fix login (from Claude)", request: sample.request, messages: sample.messages,
+                                     worktreeRemoved: false, branch: nil, source: .codex)
+        let task = UUID()
+        // Like Claude, it copies the conversation under the new ID and adds the command it ran.
+        let claude = try tool("claude", """
+        printf '%s\\n' "$PWD" "$@" > '\(root.path)/call'
+        while [ $# -gt 1 ]; do case "$1" in --resume) from=$2;; --session-id) id=$2;; esac; shift; done
+        old=$(basename "$from" .jsonl)
+        mkdir -p '\(store.path)/projects/work'
+        sed "s/$old/$id/g" "$from" > '\(store.path)/projects/work/'$id.jsonl
+        printf '{"type":"user","sessionId":"%s","message":{"role":"user","content":"<command-name>/rename</command-name>"}}\\n' $id >> '\(store.path)/projects/work/'$id.jsonl
+        printf '{"session_id":"%s","is_error":false}' $id
+        """)
+        let id = try ClaudeImport.run(content, task: task, executable: claude, store: store)
+        let call = try String(contentsOf: root.appendingPathComponent("call"), encoding: .utf8).split(separator: "\n").map(String.init)
+        check(URL(fileURLWithPath: call[0]).resolvingSymlinksInPath() == work.resolvingSymlinksInPath(), "Claude files a session under its folder.")
+        check(call.last == "/rename Fix login (from Codex)", "The name says where it came from last.")
+        check(call.contains("--safe-mode") && call.contains("--fork-session"), "No hook or connector runs for this.")
+        let source = call[call.firstIndex(of: "--resume")! + 1]
+        check(!manager.fileExists(atPath: source), "The temporary conversation is deleted.")
+
+        let file = store.appendingPathComponent("projects/work/\(id.uuidString.lowercased()).jsonl")
+        let stored = try records(Data(contentsOf: file))
+        let turns = stored.filter { $0["uuid"] != nil }
+        check(turns.map { $0["type"] as? String } == ["user", "user", "assistant", "user", "assistant"])
+        check(turns.first?["parentUuid"] is NSNull && zip(turns.dropFirst(), turns).allSatisfy { $0["parentUuid"] as? String == $1["uuid"] as? String },
+              "Claude follows these links to find earlier turns.")
+        check(text(turns[0])!.hasPrefix("[Assemble imported excerpts of the Codex session “Fix login”."))
+        check(((turns[2]["message"] as? [String:Any])?["content"] as? [[String:Any]])?.first?["text"] as? String == "Fixed half")
+
+        // The user goes on in Claude, then hands the conversation back.
+        var data = try Data(contentsOf: file)
+        for (role, said) in [("user", "Now add tests"), ("assistant", "Working on it"), ("assistant", "Added tests")] {
+            data += try JSONSerialization.data(withJSONObject: ["type": role, "sessionId": id.uuidString, "cwd": work.path,
+                                                                "message": ["role": role, "content": said]]) + Data([10])
+        }
+        try data.write(to: file)
+        let home = SessionHome(client: .claude, directory: store, label: "Test")
+        let session = SessionDiscovery.read(file, in: home, includeTitle: true)!
+        check(session.handoffTask == task, "The stored conversation joins the task.")
+        let onward = try SessionDiscovery.handoff(for: session)
+        check(onward.source == .claude && onward.request == "Fix the login form")
+        check(onward.messages.map(\.text) == ["Goal: login", "Fixed half", "Go on", "Done", "Now add tests", "Added tests"])
+
+        // Anything else falls back to the prompt.
+        func fails(_ name: String, _ body: String) throws {
+            let broken = try tool(name, body)
+            check((try? ClaudeImport.run(content, task: task, executable: broken, store: store, timeout: 1)) == nil, name)
+        }
+        try fails("refuses", "exit 1")
+        try fails("stores nothing", "printf '{\"is_error\":false}'")
+        try fails("hangs", "exec sleep 20")
+        check(ClaudeImport.link(id).absoluteString == "claude://resume?session=" + id.uuidString.lowercased())
+    }
+
+    // The list refreshes often, and most transcripts have not changed since the last time.
+    private static func readsOnlyChangedFiles(at root: URL) throws {
+        let manager = FileManager.default, id = UUID()
+        let home = SessionHome(client: .claude, directory: root.appendingPathComponent("claude"), label: "Test")
+        let file = home.directory.appendingPathComponent("projects/one/\(id).jsonl")
+        try manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        func write(_ text: String, at date: Date) throws {
+            try JSONSerialization.data(withJSONObject: ["type": "user", "sessionId": id.uuidString, "cwd": root.path,
+                                                        "message": ["role": "user", "content": text]]).write(to: file)
+            try manager.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        }
+        func title(_ titles: Bool = true) -> String? { SessionDiscovery.scan(homes: [home], includeTitles: titles).sessions.first?.title }
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        try write("First", at: date)
+        check(title() == "First")
+        try write("Other", at: date)
+        check(title() == "First", "A file with the same size and date is not read again.")
+        check(title(false) == nil, "Hidden titles stay hidden.")
+        try write("Third", at: date.addingTimeInterval(1))
+        check(title() == "Third")
+        try write("Fourth", at: date.addingTimeInterval(1))
+        check(title() == "Fourth")
+        try manager.removeItem(at: file)
+        check(SessionDiscovery.scan(homes: [home], includeTitles: true).sessions.isEmpty)
+    }
+
+    private static func findsClaude(at root: URL) throws {
+        let support = root.appendingPathComponent("support"), user = root.appendingPathComponent("home")
+        func add(_ file: URL) throws -> URL {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+            return file.standardizedFileURL
+        }
+        check(ClaudeImport.executable(support: support, home: user, system: []) == nil)
+        let own = try add(user.appendingPathComponent(".local/bin/claude"))
+        check(ClaudeImport.executable(support: support, home: user, system: []) == own)
+        _ = try add(support.appendingPathComponent("claude-code/2.1.99/claude.app/Contents/MacOS/claude"))
+        let newest = try add(support.appendingPathComponent("claude-code/2.1.355/ade3/claude.app/Contents/MacOS/claude"))
+        check(ClaudeImport.executable(support: support, home: user, system: [])?.path == newest.path, "Claude Desktop brings its own.")
     }
 
     // The list reads only the start of a transcript, but a conversation is often renamed later.

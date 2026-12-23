@@ -33,6 +33,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
     @MainActor lazy var queue = ContinuationQueue()
     @MainActor lazy var tasks = TaskStore()
     private let popover = NSPopover()
+    @Published private(set) var popoverOpen = false
     private var popoverAnchor: NSWindow?
     private var shortcut: EventHotKeyRef?
     private var shortcutHandler: EventHandlerRef?
@@ -363,7 +364,10 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
         popoverAnchor = nil
     }
 
+    func popoverWillShow(_ notification: Notification) { popoverOpen = true }
+
     func popoverDidClose(_ notification: Notification) {
+        popoverOpen = false
         discardPopoverAnchor()
     }
 
