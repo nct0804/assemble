@@ -286,7 +286,7 @@ Something else? [Open an issue](https://github.com/nct0804/assemble/issues).
 - [x] Hand conversations over between Claude Code and Codex
 - [x] Switch between accounts of the same agent, with usage and reset times
 - [ ] OpenCode and Antigravity
-- [ ] Switching before an account runs out
+- [ ] Remind you to hand over before usage runs out
 - [ ] Automatic checkpoints and shared project memory
 
 ## Support and license
