@@ -41,8 +41,8 @@ cat > "$contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Assemble</string>
     <key>CFBundleDisplayName</key><string>Assemble</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>0.1.1</string>
+    <key>CFBundleVersion</key><string>4</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
 </dict>
