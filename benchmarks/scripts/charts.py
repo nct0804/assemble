@@ -308,9 +308,69 @@ def away(f):
     f.save("away")
 
 
+def switch(f):
+    f.title("Switch the account.", "Keep the conversation.")
+    chats = [("Add Apple Pay to the checkout", "checkout-web"), ("Fix the flaky payment tests", "checkout-web"), ("Update the icon set", "design-system")]
+    width, top, bottom = 390, 112, 356
+    for x, address, plan in ((0, "alex@example.com", "Plus"), (W - width - 1, "studio@example.com", "Team")):
+        f.add(f'<rect x="{x + 1}" y="{top}" width="{width - 1}" height="{bottom - top}" rx="14" fill="none" stroke="{f.t["line"]}" stroke-width="1.5"/>')
+        f.robot(x + 20, top + 20, "codex", 3)
+        f.text(x + 62, top + 30, address, 16, weight=600)
+        f.mono(x + 62, top + 49, f"Codex, {plan}", 12.5)
+        f.rule(top + 66, x + 1, width - 1)
+        for i, (name, project) in enumerate(chats):
+            y = top + 78 + i * 53
+            if i == 0:
+                f.rect(x + 12, y, width - 24, 48, "faint", 8)
+                f.rect(x + 12, y + 8, 4, 32, "main", 2)
+            f.text(x + 28, y + 21, name, 15, weight=600 if i == 0 else 500)
+            f.mono(x + 28, y + 39, project, 12)
+    middle, y = W / 2, top + 102
+    f.text(middle, y - 34, "Click the account", 15, weight=600, anchor="middle")
+    f.add(f'<path d="M{width + 16} {y}H{W - width - 18}m-9 -6l9 6l-9 6" fill="none" stroke="{f.t["main"]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>')
+    for i, line in enumerate(("Codex restarts,", "after asking you")):
+        f.mono(middle, y + 28 + i * 18, line, 12.5, anchor="middle")
+    f.note(bottom + 24, "Reading the figure.", ["A sketch with sample data. Both accounts open the same conversations, stored on your Mac.",
+                                                "Nothing is copied or summarized."])
+    f.save("switch")
+
+
+def relay(f):
+    data = rows("account-switches")
+    names = sorted({r["account"] for r in data})
+    f.title("The account changed seven times.", "The conversation never started over.")
+    x0, top, step = 130, 146, 48
+    total = sum(int(r["usage_records"]) for r in data)
+    f.mono(0, 118, "One real Codex conversation, from start to end")
+    f.rule(130)
+    lane = lambda name: top + names.index(name) * step
+    for name in names:
+        f.text(0, lane(name) + 23, f"Account {name}", 15, weight=600)
+        f.add(f'<path d="M{x0} {lane(name) + 18}H{W}" stroke="{f.t["line"]}" stroke-dasharray="2 5"/>')
+    x, before = x0, None
+    for r in data:
+        width, y = (W - x0) * int(r["usage_records"]) / total, lane(r["account"])
+        if before is not None:
+            f.add(f'<path d="M{x:.1f} {before + 18}V{y + 18}" stroke="{f.t["main"]}" stroke-width="2"/>')
+        x, before = x + width, y
+    x = x0
+    for r in data:
+        width = (W - x0) * int(r["usage_records"]) / total
+        f.rect(x, lane(r["account"]) + 6, width, 24, "main", 4)
+        x += width
+    y = top + len(names) * step + 12
+    f.text(0, y + 17, "Conversation", 15, weight=600)
+    f.rect(x0, y, W - x0, 24, "other", 4)
+    f.mono(x0, y + 44, "start", 12.5)
+    f.mono(W, y + 44, f"{float(data[-1]['end_hour']):.0f} hours later, same conversation", 12.5, anchor="end")
+    f.note(y + 66, "Method.", ["Width shows how much was done under each account, by usage records. The accounts are inferred",
+                               "from their limit reset times (E19), December 2026. Data: account-switches.csv"])
+    f.save("relay")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for draw in (sessions, accounts, results, flow, memory, cost, idle, price, away):
+    for draw in (sessions, accounts, results, flow, switch, relay, memory, cost, idle, price, away):
         for theme in THEMES:
             draw(Figure(theme))
     print("Wrote", OUT.relative_to(ROOT))
