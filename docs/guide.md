@@ -58,9 +58,15 @@ Cancel stops waiting and does not add a card. Pending or cancelled sign-in folde
 
 ### Update a downloaded app
 
-1. Quit Assemble from **Settings**.
-2. Download the new version from [Releases](https://github.com/nct0804/assemble/releases) and replace **Assemble** in **Applications**.
-3. Allow it again under **System Settings → Privacy & Security**. macOS may also ask for Accessibility access again, because this version is not signed with an Apple Developer ID.
+Quit Assemble from **Settings**, then run this line in Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nct0804/assemble/main/install.sh | sh
+```
+
+To update by hand instead, download the new version from [Releases](https://github.com/nct0804/assemble/releases), replace **Assemble** in **Applications**, and allow it again under **System Settings → Privacy & Security**.
+
+Either way, macOS may ask for Accessibility access again, because this version is not signed with an Apple Developer ID.
 
 ### Update a source installation
 
@@ -106,6 +112,6 @@ After building, run the offline checks for usage and reset times, profile isolat
 sh test-macos.sh
 ```
 
-`sh release-macos.sh` packages a build for download, signed ad hoc. Change the version in `build-macos.sh` first.
+`sh release-macos.sh` packages a build for download, signed ad hoc. Change the version in `build-macos.sh` first, and attach both `Assemble.zip` and `Assemble.zip.sha256` to the release, because `install.sh` downloads them by name.
 
 See [desktop profile verification](adr/0008-desktop-profiles.md) for the optional live test and [glossary](../GLOSSARY.md) for project terminology.
