@@ -24,7 +24,13 @@
   <a href="docs/guide.md">Guide</a>
 </p>
 
-You are halfway through a task, and the other agent is better at the next step. Or the project belongs to your work account and you are signed in to your personal one. Usually that means explaining the job again, or signing out and back in.
+**Assemble started with a simple problem: one person, several accounts.** Many people who code with agents have more than one:
+
+- **Plans that fit the work.** Two smaller plans, such as Codex Go and Plus, instead of one large Pro plan, because their use changes from month to month.
+- **Work and personal.** One account from an employer or client, and one of their own.
+- **Separate budgets.** Side projects, studies and client work, each on its own bill.
+
+The same goes for Claude and other agents. Every change of account means signing out and in, checking what is left, and finding your place again. Moving to a different agent is worse: you explain the whole job from the start.
 
 Assemble handles both from the menu bar, and you keep working in each agent’s own app:
 
@@ -34,6 +40,8 @@ Assemble handles both from the menu bar, and you keep working in each agent’s 
 | **You click** | **Open in Claude** or **Open in Codex** | The account you want |
 | **What carries over** | Your goal, your requests and the latest messages, in a new linked conversation | The same local conversations, complete |
 | **The app** | Your current agent keeps running | Codex or Claude restarts with the other account, after asking you |
+
+Thinking about a second plan? Read [what providers allow](#am-i-allowed) first. OpenAI limits how many paid accounts work on one device.
 
 ## Switch agents
 
@@ -217,10 +225,17 @@ Conversations you started in the Codex or Claude Code command line also appear i
 
 ### Accounts and privacy
 
+<a name="am-i-allowed"></a>
 <details>
 <summary><strong>Am I allowed to use several accounts?</strong></summary>
 
-Assemble is for accounts that are yours to use, such as one from work and one of your own. It does not raise or remove any limit. The [OpenAI terms](https://openai.com/policies/row-terms-of-use/) forbid circumventing rate limits, and both OpenAI and [Anthropic](https://www.anthropic.com/legal/consumer-terms) forbid sharing an account with other people. Check the terms that apply to you, and your employer’s rules for work accounts.
+Having more than one is allowed, with limits. Checked on 24 December 2026:
+
+- **OpenAI:** you [can have several accounts](https://help.openai.com/en/articles/20001068-using-multiple-chatgpt-accounts-on-web-and-mobile), each with its own plan. OpenAI also [limits how many paid accounts work on one device](https://help.openai.com/en/articles/20001559-understanding-card-and-device-limits-in-chatgpt). Go, Plus and Pro count toward that limit. Free, Business, Enterprise and Edu do not.
+- **Anthropic:** up to [three Claude accounts](https://support.claude.com/en/articles/8287232-verify-your-phone-number) can be verified with the same phone number.
+- **Both** forbid sharing an account with other people ([OpenAI](https://openai.com/policies/row-terms-of-use/), [Anthropic](https://www.anthropic.com/legal/consumer-terms)).
+
+The OpenAI terms also forbid circumventing rate limits. Asked about moving to a second paid account after reaching a limit, OpenAI support [could not give a definite answer](https://community.openai.com/t/can-i-use-two-plus-accounts/1412016). Assemble does not raise or remove any limit, does not switch accounts by itself, and cannot lift a device limit. If you mainly need more usage, a larger plan or extra credits is the safer choice. For work accounts, your employer’s rules apply too.
 
 </details>
 
