@@ -45,6 +45,11 @@ flowchart LR
   <img src="../docs/charts/idle-light.svg" width="100%" alt="Processor use over 72 seconds. Last build: 17.45% of a core open, 19.12% closed, 190 MB of memory at peak. This release: 0.16% open, 0.03% closed, 53 MB.">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/charts/relay-dark.svg">
+  <img src="../docs/charts/relay-light.svg" width="100%" alt="One real Codex conversation over 28 hours. The account changed seven times between accounts A, B and C, in the order A, B, C, A, B, C, B, C, while the conversation stayed the same.">
+</picture>
+
 ## Key findings
 
 1. **The handoff text is rarely the expensive part.** One Codex turn that only says "Reply with OK." costs 24,968 input tokens with the user's connectors and skills loaded, and 20,614 without them. The 14,000-character handoff prompt adds about 3,700 tokens on top. On the Claude side, the median first request of a plain session already carries 91,408 tokens of context.
@@ -111,6 +116,7 @@ The two runs used different models (gpt-6.2-sol and gpt-6.3-astra). The first re
 | [codex-prompt-size-ab.csv](data/codex-prompt-size-ab.csv) | The eight A/B runs above, with output and reasoning tokens and grading notes |
 | [pingpong-chains.csv](data/pingpong-chains.csv) | Three five-hop Claude ↔ Codex chains (new session, return with a delta, import) and the native Codex → Claude runs, with per-hop tokens, cost, time and the cold-cache probes |
 | [codex-first-turn-repeats.csv](data/codex-first-turn-repeats.csv) | Repeated prompt-vs-import pairs (E14) and the waiting test (E15), with an estimated credit cost per run |
+| [account-switches.csv](data/account-switches.csv) | One real Codex conversation that moved between three accounts, without names or text (E19) |
 | [live-handoffs.csv](data/live-handoffs.csv) | Eleven live handoffs: direction, method, prompt version, sizes, tokens, tool calls, time, outcome, finding |
 | [prompt-policy-versions.csv](data/prompt-policy-versions.csv) | Excerpt limits per prompt version and what each real-data sweep found |
 | [token-baselines.csv](data/token-baselines.csv) | Fixed costs, first-request context, resume costs, session sizes, compaction counts, limits |

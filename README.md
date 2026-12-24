@@ -62,6 +62,11 @@ Conversations you hand over stay linked, numbered from the original to the lates
 ## Switch accounts
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/switch-dark.svg">
+  <img src="docs/charts/switch-light.svg" width="100%" alt="Two Codex windows with sample data, one signed in as alex@example.com and one as studio@example.com. Clicking the account restarts Codex, and both windows list the same three conversations.">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/accounts-dark.png">
   <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data. Codex and Claude each show the average left of the 5-hour and weekly limits. Two saved Codex accounts show their plan, what is left, when it resets, how long the plan is valid and how many resets are left.">
 </picture>
@@ -71,6 +76,11 @@ Conversations you hand over stay linked, numbered from the original to the lates
 3. **Open the same conversation.** Your accounts share the local Codex and Claude Code conversations on your Mac, so nothing is copied or summarized.
 
 Each account shows what is left of its 5-hour and weekly limits and when they reset. Bars turn orange and then red as usage runs low, and Assemble can remind you. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/relay-dark.svg">
+  <img src="docs/charts/relay-light.svg" width="100%" alt="One real Codex conversation over 28 hours. The account changed seven times between accounts A, B and C, in the order A, B, C, A, B, C, B, C, while the conversation stayed the same.">
+</picture>
 
 **What has been tested**
 
