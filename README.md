@@ -1,8 +1,8 @@
 <h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four color-coded groups of identical robot icons orbit Working Sessions. Repeated icons show multiple accounts for the same agent. White corners mark the active account."></h1>
-<p align="center"><strong>Different agents. Same task.</strong></p>
+<p align="center"><strong>Different agents, same task.<br>Different accounts, same conversation.</strong></p>
 <p align="center">
-  Move a conversation between Claude Code and Codex with one click, and keep typing.<br>
-  A native menu bar app for macOS.
+  Move your work between Claude Code and Codex, or switch between accounts of either one.<br>
+  Pick up where you left off and keep typing. A native menu bar app for macOS.
 </p>
 
 <p align="center">
@@ -17,55 +17,75 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
-  <a href="#how-it-works">How it works</a> ·
+  <a href="#switch-agents">Switch agents</a> ·
+  <a href="#switch-accounts">Switch accounts</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#faq">FAQ</a> ·
   <a href="docs/guide.md">Guide</a>
 </p>
 
-You are halfway through a task and hit a usage limit. Or the other agent is simply better at the next step. Usually that means explaining the whole job again.
+You are halfway through a task, and the other agent is better at the next step. Or the project belongs to your work account and you are signed in to your personal one. Usually that means explaining the job again, or signing out and back in.
 
-With Assemble you click **Open in Claude** or **Open in Codex**, and the conversation opens there, ready for your next message. No prompt to write and no summary to paste.
+Assemble handles both from the menu bar, and you keep working in each agent’s own app:
+
+| | Switch agents | Switch accounts |
+| --- | --- | --- |
+| **From → to** | Claude Code ↔ Codex | One Codex account to another, or one Claude account to another |
+| **You click** | **Open in Claude** or **Open in Codex** | The account you want |
+| **What carries over** | Your goal, your requests and the latest messages, in a new linked conversation | The same local conversations, complete |
+| **The app** | Your current agent keeps running | Codex or Claude restarts with the other account, after asking you |
+
+## Switch agents
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/sessions-dark.png">
   <img src="docs/charts/sessions-light.png" width="100%" alt="The Sessions tab with sample data. Two conversations are marked as running, one in Claude Code and one in Codex, and each project names the agents at work in it. Each conversation has a Continue button and a button that opens it in the other agent. Two conversations about the same task show that they are linked.">
 </picture>
 
-## Why Assemble
+1. **You click.** Assemble reads the conversation from your Mac. The original is never changed.
+2. **It picks what matters.** Your first request, what you asked since, and the latest messages, up to about 14,000 characters. Tool output stays behind.
+3. **The other agent opens it** as earlier turns, in the same project folder. If that is not possible, Assemble prepares a message for you to send instead.
+4. **You keep typing.** The next agent is told to wait for your request, not to start running commands. The picked messages go to its provider with that request, like any other chat.
 
-- **One click, both directions.** Claude Code to Codex and back, with your goal, your decisions and the latest messages.
-- **You stay in charge.** The next agent is told to wait for your request, not to start running commands.
-- **Follow the task.** Handed-over conversations stay linked, numbered from the original to the latest.
-- **Your usage in view.** What is left and when it resets, for every account you save.
-- **Local by design.** No Assemble account, no Assemble server. Your conversations stay on your Mac until you continue one in an agent.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/results-dark.svg">
-  <img src="docs/charts/results-light.svg" width="100%" alt="Messages to paste: 0 instead of 1. Tokens to catch up: 3,698 instead of 33,704. Tokens before you ask: 30,542 instead of 246,830. CPU with the window closed: 0.03% instead of 19%.">
-</picture>
-
-## How it works
+Conversations you hand over stay linked, numbered from the original to the latest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/flow-dark.svg">
   <img src="docs/charts/flow-light.svg" width="100%" alt="From a 137 MB Codex conversation with 159 messages, your goal, what you asked and decided, and the latest messages move to a Claude session of 44 turns in 2.5 seconds. Tool output stays behind. You type your next request.">
 </picture>
 
-1. **You click.** Assemble reads the conversation from your Mac. The original is never changed.
-2. **It picks what matters.** Your first request, what you asked since, and the latest messages, up to about 14,000 characters. Tool output stays behind.
-3. **The other agent opens it** as earlier turns, in the same project folder. If that is not possible, Assemble prepares a message for you to send instead.
-4. **You keep typing.** The picked messages go to that agent’s provider with your next request, like any other chat.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/results-dark.svg">
+  <img src="docs/charts/results-light.svg" width="100%" alt="Messages to paste: 0 instead of 1. Tokens to catch up: 3,698 instead of 33,704. Tokens before you ask: 30,542 instead of 246,830. CPU with the window closed: 0.03% instead of 19%.">
+</picture>
 
-## Accounts and usage
+## Switch accounts
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/accounts-dark.png">
   <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data. Codex and Claude each show the average left of the 5-hour and weekly limits. Two saved Codex accounts show their plan, what is left, when it resets, how long the plan is valid and how many resets are left.">
 </picture>
 
-The bars show what is left, and turn orange and then red as it runs out. **Settings** can hide the percentages or show what is used instead. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
+1. **Add each account once.** You sign in on the provider’s own page. Assemble never sees your password.
+2. **Click the account you want.** Assemble asks before it restarts Codex or Claude. For Codex, it also checks the new sign-in and restores the previous one if the check fails.
+3. **Open the same conversation.** Your accounts share the local Codex and Claude Code conversations on your Mac, so nothing is copied or summarized.
 
-Switching Codex accounts also changes the login of the Codex command line. Usage can be cached or estimated. The Claude account your Claude Code is signed in to updates by itself. For a full reading of another Claude account, choose **Open and sync** and allow Accessibility access when asked.
+Each account shows what is left of its 5-hour and weekly limits and when they reset. Bars turn orange and then red as usage runs low, and Assemble can remind you. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
+
+**What has been tested**
+
+- **Codex:** used daily with several real accounts. In a check of one Mac’s history, 7 conversations had continued under another account, and 4 of them later returned to an earlier one ([E19](benchmarks/EXPERIMENTS.md#e19-same-conversation-different-codex-accounts-24-dec)).
+- **Claude Code:** automated tests with sample data pass, but switching between two real Claude accounts has not been tested yet, because the developer has only one. If you have two, please [tell us how it went](https://github.com/nct0804/assemble/issues).
+
+**Good to know**
+
+- Switching Codex accounts also changes the login of the Codex command line. The login of the Claude Code command line stays as it is.
+- On the Claude side, this covers **Claude Code** only, because it stores conversations on your Mac. Claude Chat, chats on the web and cloud projects stay with their own account.
+- Usage can be cached or estimated. The Claude account your Claude Code is signed in to updates by itself. For a full reading of another Claude account, choose **Open and sync** and allow Accessibility access when asked.
+
+## Private by design
+
+There is no Assemble account and no Assemble server. Assemble reads your conversations on your Mac, and they reach a provider only when you continue one in its agent. The code is open for you to check.
 
 ## Benchmarks
 
@@ -88,7 +108,7 @@ Handing work over is easy to claim and hard to check. So we asked the next agent
 
 **What these numbers don’t show.** The tests ran on one Mac, mostly once each, so read them as direction rather than statistics. A conversation that opens ready to use costs slightly more on its first turn than a pasted message: 6.2 instead of 4.9 credits in Codex, $0.31 instead of $0.27 in Claude.
 
-The [benchmark report](benchmarks/README.md) has all 18 experiments, including the ones that failed, with the measurements and the scripts behind them.
+The [benchmark report](benchmarks/README.md) has all 19 experiments, including the ones that failed, with the measurements and the scripts behind them.
 
 ## Install
 
@@ -129,15 +149,142 @@ After installation, find Assemble in **Finder → Applications** and **Launchpad
 ### First steps
 
 1. Click the **Assemble** icon in the menu bar, or press **Control–Shift–Command–A**.
-2. Open **Sessions**, choose a project, and click **Open in Claude** or **Open in Codex** beside a conversation.
-3. Type your next request in the window that opens.
+2. To switch agents, open **Sessions**, choose a project, and click **Open in Claude** or **Open in Codex** beside a conversation.
+3. To switch accounts, open **Accounts**, add your other account, and click it whenever you need it.
+4. Type your next request in the window that opens.
 
 The [user guide](docs/guide.md) covers accounts, storage, permissions, troubleshooting, and [updating and uninstalling](docs/guide.md#update-and-uninstall).
+
+## FAQ
+
+### Switching
+
+<details>
+<summary><strong>Why not use one app that runs all my agents?</strong></summary>
+
+It comes down to preference. Some people like a single window for every agent, and those apps do that well. Assemble is for people who prefer each agent’s own app: Claude Code in Claude Desktop, and Codex in its own app, with the interface and features their makers built for them.
+
+Assemble does not replace those apps or run agents itself. It stays in the menu bar and moves your work between them, so you keep the setup you already know.
+
+</details>
+
+<details>
+<summary><strong>Does the other agent get the whole conversation?</strong></summary>
+
+No. It gets your first request, what you asked since and the latest messages, up to about 14,000 characters. If Claude has summarized a long conversation, parts of that summary come along. Tool output stays behind. In [our test](benchmarks/README.md#prompt-size-ab-on-codex) this was enough to answer six of six questions about the earlier work, but it was one conversation, so check important details.
+
+Switching accounts is different: you open the same conversation, complete.
+
+</details>
+
+<details>
+<summary><strong>Does switching use tokens?</strong></summary>
+
+Preparing the handoff calls no model. The carried messages count as input when you send your next request, about 3,700 tokens in our test, on top of what the agent always loads. After an account switch, the agent may need to read the conversation again without its cache, so the first message in a long one can use more.
+
+</details>
+
+<details>
+<summary><strong>Will it interrupt work that is running?</strong></summary>
+
+Moving to the other agent does not. If the agent is in the middle of a turn, Assemble waits for that turn to end. Switching accounts restarts Codex or Claude, so finish or stop running work first. Assemble asks before it restarts the app.
+
+</details>
+
+<details>
+<summary><strong>Does it change or delete my conversations?</strong></summary>
+
+No. A handoff creates a new conversation and leaves the original as it was. Accounts of the same agent share one set of local conversations, so if you edit or delete one yourself, that applies to all of them.
+
+</details>
+
+<details>
+<summary><strong>Does it work with the command line?</strong></summary>
+
+Conversations you started in the Codex or Claude Code command line also appear in **Sessions**. They open in the desktop app when possible, and in Terminal otherwise. Adding and switching accounts needs the desktop app of that agent.
+
+</details>
+
+### Accounts and privacy
+
+<details>
+<summary><strong>Am I allowed to use several accounts?</strong></summary>
+
+Assemble is for accounts that are yours to use, such as one from work and one of your own. It does not raise or remove any limit. The [OpenAI terms](https://openai.com/policies/row-terms-of-use/) forbid circumventing rate limits, and both OpenAI and [Anthropic](https://www.anthropic.com/legal/consumer-terms) forbid sharing an account with other people. Check the terms that apply to you, and your employer’s rules for work accounts.
+
+</details>
+
+<details>
+<summary><strong>Does it work with Claude Chat or ChatGPT chats?</strong></summary>
+
+No. Assemble works with conversations stored on your Mac, which means Claude Code and local Codex conversations. Claude Chat and ChatGPT keep theirs online under each account.
+
+</details>
+
+<details>
+<summary><strong>Can my personal account see work conversations?</strong></summary>
+
+On this Mac, yes. Accounts of the same agent share the local conversations, and continuing one sends it to the provider under the account you are using. If work and personal conversations must stay apart, use separate macOS users.
+
+</details>
+
+<details>
+<summary><strong>Where are my sign-ins stored?</strong></summary>
+
+On your Mac. Assemble keeps the sign-in file of each saved Codex account in `~/Library/Application Support/Switchin/Profiles`, readable only by your macOS user. Each added Claude account has its own Claude Desktop folder there. Treat this folder like a password and do not share it.
+
+</details>
+
+<details>
+<summary><strong>Does Assemble send my data anywhere?</strong></summary>
+
+Assemble has no server and no analytics. It asks the Codex and Claude software on your Mac for usage and account details, and those contact their own providers. The [install script](install.sh) downloads from GitHub.
+
+</details>
+
+<details>
+<summary><strong>Why does it ask for Accessibility access?</strong></summary>
+
+To read the email and usage shown in Claude Desktop, after you add an account or choose **Open and sync**. Moving conversations and switching accounts work without it.
+
+</details>
+
+### The app
+
+<details>
+<summary><strong>Why does macOS block the app I downloaded?</strong></summary>
+
+This early version is not notarized by Apple. Use the [one-line install](#install-with-one-line), choose **Open Anyway** as described in [Install by hand](#install-by-hand), or [build it yourself](#build-it-yourself).
+
+</details>
+
+<details>
+<summary><strong>Does it work on Windows or Linux, or with other agents?</strong></summary>
+
+Not yet. Assemble supports Claude Code and Codex on macOS 14 or later. OpenCode and Antigravity are on the [roadmap](#roadmap).
+
+</details>
+
+<details>
+<summary><strong>Why is there a folder named Switchin?</strong></summary>
+
+Switchin’ was the first name of Assemble. The data folder kept it so that existing accounts and links continue to work.
+
+</details>
+
+<details>
+<summary><strong>How do I uninstall it?</strong></summary>
+
+Quit Assemble from **Settings** and move it to the Trash. The guide explains how to [remove saved accounts and data](docs/guide.md#update-and-uninstall) too.
+
+</details>
+
+Something else? [Open an issue](https://github.com/nct0804/assemble/issues).
 
 ## Roadmap
 
 - [x] Hand conversations over between Claude Code and Codex
-- [x] Several accounts, with usage and reset times
+- [x] Switch between accounts of the same agent, with usage and reset times
 - [ ] OpenCode and Antigravity
 - [ ] Switching before an account runs out
 - [ ] Automatic checkpoints and shared project memory
@@ -145,6 +292,8 @@ The [user guide](docs/guide.md) covers accounts, storage, permissions, troublesh
 ## Support and license
 
 Assemble is free and open source under the [MIT License](LICENSE). If it saves you time, you can support its development.
+
+Assemble is an independent project. It is not affiliated with or endorsed by OpenAI or Anthropic. Codex and Claude are trademarks of their owners.
 
 <p align="center">
   <a href="https://buymeacoffee.com/nct0804">
