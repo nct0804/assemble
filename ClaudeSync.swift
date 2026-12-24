@@ -562,9 +562,18 @@ final class ClaudeSync: ObservableObject {
     @Published var needsPermission = false
     private var task: Task<Void, Never>?
     private let trusted: () -> Bool
+    private let askForAccess: () -> Void
 
-    init(trusted: @escaping () -> Bool = { AXIsProcessTrusted() }) {
+    init(trusted: @escaping () -> Bool = { AXIsProcessTrusted() },
+         askForAccess: @escaping () -> Void = ClaudeSync.showAccessPrompt) {
         self.trusted = trusted
+        self.askForAccess = askForAccess
+    }
+
+    /// Shows the macOS prompt, which also lists Assemble in the Accessibility settings.
+    static func showAccessPrompt() {
+        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
     }
 
     static func key(_ id: String, _ scope: String) -> String {
@@ -603,17 +612,19 @@ final class ClaudeSync: ObservableObject {
         cancel()
         guard trusted() else {
             if mode == .observe { updated(); return }
-            // Automatic sign-in, scheduled refreshes and retries must never
-            // trigger the system prompt. Only the user opens Settings.
             needsPermission = true
-            message = "Allow Accessibility for this build to sync Claude’s email and usage."
+            message = "Turn on Assemble in Accessibility settings to sync Claude’s email and usage. If it is already on, remove it there and try again."
             updated()
+            // Only a click on Open and sync may show the system prompt, never
+            // automatic sign-in, scheduled refreshes or retries.
+            if mode == .openAndSync { askForAccess() }
             task = Task { [weak self] in
                 for _ in 0..<150 {
                     try? await Task.sleep(for: .seconds(2))
                     guard let self, !Task.isCancelled else { return }
                     if self.trusted() {
-                        self.start(account, app: app, mode: .observe, updated: updated)
+                        // The user asked for a full sync, so finish it without a second click.
+                        self.start(account, app: app, mode: mode == .openAndSync ? mode : .observe, updated: updated)
                         return
                     }
                 }
@@ -640,7 +651,11 @@ final class ClaudeSync: ObservableObject {
                         let activate = !requestedActivation
                         ready = await MainActor.run {
                             guard !Task.isCancelled, !target.isTerminated else { return false }
-                            if activate && !target.isActive { _ = target.activate(options: []) }
+                            if activate && !target.isActive {
+                                _ = target.activate(options: [])
+                                // macOS can ignore activate when another app, such as System Settings, is in front.
+                                _ = AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+                            }
                             return target.isActive
                         }
                         requestedActivation = true

@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/nct0804/assemble/main/install.sh | 
 
 To update by hand instead, download the new version from [Releases](https://github.com/nct0804/assemble/releases), replace **Assemble** in **Applications**, and allow it again under **System Settings → Privacy & Security**.
 
-Either way, macOS may ask for Accessibility access again, because this version is not signed with an Apple Developer ID.
+Either way, macOS may ask for Accessibility access again, because this version is not signed with an Apple Developer ID. If Assemble is already on in the list but **Open and sync** still asks, remove it there and choose **Open and sync** again.
 
 ### Update a source installation
 
@@ -104,7 +104,7 @@ Apple’s Command Line Tools, Git, Codex and Claude are separate installs. Keep 
 
 ## Development
 
-The build uses `ASSEMBLE_SIGN_IDENTITY` when set, with `SWITCHIN_SIGN_IDENTITY` supported for existing setups. It also picks the Apple Development identity automatically when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. Assemble checks silently for approval for five minutes after a blocked Claude sync. Use **Open and sync** to retry a full sync later.
+The build uses `ASSEMBLE_SIGN_IDENTITY` when set, with `SWITCHIN_SIGN_IDENTITY` supported for existing setups. It also picks the Apple Development identity automatically when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. After a blocked **Open and sync**, Assemble shows the macOS prompt, checks for approval for five minutes and then finishes the sync by itself. After that, choose **Open and sync** again.
 
 After building, run the offline checks for usage and reset times, profile isolation, session discovery and resume routing, compressed Codex transcripts, turn detection and task linking. Live signed-in switching and handoff acceptance require manual checks with the desktop clients.
 

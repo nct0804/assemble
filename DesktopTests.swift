@@ -362,21 +362,34 @@ struct DesktopTests {
         try! verifyUsageMonitor(root)
         try! verifyWorkspace(root)
         try! verifyClaudeWorkspace(root)
-        let denied = ClaudeSync(trusted: { false })
+        var prompts = 0
+        let denied = ClaudeSync(trusted: { false }, askForAccess: { prompts += 1 })
         let account = DesktopAccount(client: .claude, profile: nil)
         precondition(!ClaudeSync.Mode.observe.allowsSettings && !ClaudeSync.Mode.signIn.allowsSettings)
         precondition(ClaudeSync.Mode.openAndSync.allowsSettings)
         var silentUpdates = 0
         denied.start(account) { silentUpdates += 1 }
         precondition(silentUpdates == 1 && denied.message.isEmpty && !denied.needsPermission && !denied.running)
+        denied.start(account, mode: .signIn)
+        precondition(denied.needsPermission && prompts == 0)
         var updates = 0
         denied.start(account, mode: .openAndSync) { updates += 1 }
-        precondition(denied.needsPermission && !denied.running && updates == 1)
+        precondition(denied.needsPermission && !denied.running && updates == 1 && prompts == 1)
         denied.start(account, mode: .openAndSync) { updates += 1 }
         precondition(denied.needsPermission && updates == 2)
         denied.cancel()
         precondition(!denied.needsPermission && denied.message.isEmpty)
-        print("Claude denied-access refresh and cancellation passed")
+        // This process is not Claude, so the resumed sync stops before touching any window.
+        var allowed = false
+        let resumed = ClaudeSync(trusted: { allowed }, askForAccess: { allowed = true })
+        resumed.start(account, app: .current, mode: .openAndSync)
+        precondition(resumed.needsPermission)
+        let deadline = Date().addingTimeInterval(10)
+        while resumed.needsPermission || resumed.running, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        precondition(!resumed.needsPermission && resumed.message == "Open this Claude account to sync it.")
+        print("Claude denied-access refresh, access prompt, resumed sync and cancellation passed")
         var failed = false
         _ = NSApplication.shared
         if CommandLine.arguments.contains("--verify-accounts") {
