@@ -125,7 +125,17 @@ Every experiment behind [the benchmark data](README.md), in the order it ran. Da
 **Claude usage, added after these measurements:** Claude Desktop’s own usage history was 20 hours old, 0% and 99% used where the account was at 50% and 17%. Assemble now runs Claude Code’s `/usage` when the window opens and on scheduled checks. One run took 2.1 s and 1.4 s of processor time in a separate process, with 0 tokens. The CPU figures above cover only Assemble itself.
 **Decision:** no endless animation, no work while the window is closed, only changed transcripts are read again, each transcript is freed after reading, and release builds are optimized.
 
+## E19. Same conversation, different Codex accounts (24 Dec)
+
+**Question:** does a Codex conversation really continue after an account switch, or does it start over?
+**Setup:** read only, on one Mac’s real Codex history. Transcripts do not name the account, but they record when the weekly limit resets, and that time differs per account. A second reset time that appears while the first window is still open means another account answered in the same conversation. Subagent runs, `codex exec` runs, forks and transcripts with more than one header were left out. Script: [account_switches.py](scripts/account_switches.py).
+**Result:** of 16 main conversations that qualified, 7 continued under another account, with 22 account changes in total. 4 of them returned to an account used earlier. Separately, the app’s own check confirmed 6 saved sign-ins for 5 different accounts without changing them.
+**Limits:** the account is inferred from the reset time, and the transcripts do not say which tool made each switch. No answers were graded. Claude is not covered: only one Claude account was available, so switching there has been tested with sample data only.
+**Decision:** the README says "same conversation" for accounts and states that Claude switching is untested with two real accounts.
+
 ## Open questions
+
+- Switch between two real Claude accounts and check that a Claude Code conversation resumes in both.
 
 - Find where Codex and Claude caches expire between 10 and 45 minutes, on one fixed account; check whether a Codex account switch drops the cache.
 

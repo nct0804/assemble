@@ -1,6 +1,6 @@
 # Handoff benchmarks
 
-What does it cost to hand a coding conversation from one agent to another, and how much of the conversation survives? This folder holds every measurement taken while building Assemble's handoffs between Claude Code and Codex, from 16 to 23 December 2026: token counts, A/B runs, live handoffs, transcript surveys and timings. It also holds the scripts that produced them, so you can rerun them on your own sessions.
+What does it cost to hand a coding conversation from one agent to another, and how much of the conversation survives? This folder holds every measurement taken while building Assemble's handoffs between Claude Code and Codex, from 16 to 24 December 2026: token counts, A/B runs, live handoffs, transcript surveys and timings. It also holds the scripts that produced them, so you can rerun them on your own sessions.
 
 All numbers come from one Mac and its real local sessions. Most comparisons are single runs. Read them as direction, not as statistics. See [Limits](#limits).
 
@@ -58,6 +58,7 @@ flowchart LR
 
 9. **A conversation can open ready to use in both directions.** Claude Code stored a trimmed 137 MB Codex conversation in 2.5 seconds without calling a model, and Claude Desktop opened it as earlier turns. It scored 6 of 6 on the same quiz as the prompt, for $0.31 instead of $0.27 (E17).
 10. **The app itself had to get lighter.** Its closed window used 19% of a processor core. It now uses 0.03% (E18, [performance.csv](data/performance.csv), [app-cpu-trace.csv](data/app-cpu-trace.csv)).
+11. **A Codex conversation continues across accounts.** 7 of 16 real conversations had continued under another account, and 4 returned to an earlier one (E19). This is not yet tested with two real Claude accounts.
 
 ## What changed because of the measurements
 
@@ -128,6 +129,7 @@ The scripts only read `~/.claude/projects` and `~/.codex/sessions` and print agg
 python3 -I benchmarks/scripts/token_baselines.py        # fixed costs, first request, resume after a pause
 python3 -I benchmarks/scripts/session_sizes.py          # size of long Claude sessions, text vs tool output
 python3 -I benchmarks/scripts/handoff_threads.py        # Codex conversations that came from an Assemble handoff
+python3 -I benchmarks/scripts/account_switches.py       # Codex conversations continued under another account
 ```
 
 To repeat the prompt-size A/B with your own conversation, put each handoff variant in a folder, write questions whose answers you know, and run:
