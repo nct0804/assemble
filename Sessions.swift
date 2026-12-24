@@ -42,6 +42,15 @@ struct LocalSession: Identifiable {
 
     var workingDirectory: URL { relocatedWorkspace ?? workspace }
 
+    // Codex puts the time in its version 7 IDs, which survives compressing or copying the file. Reads the disk otherwise.
+    var started: Date? {
+        let bytes = withUnsafeBytes(of: uuid.uuid) { Array($0) }
+        if bytes[6] >> 4 == 7 {
+            return Date(timeIntervalSince1970: Double(bytes[..<6].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }) / 1_000)
+        }
+        return try? file.resourceValues(forKeys: [.creationDateKey]).creationDate
+    }
+
     static func isAvailable(_ path: URL) -> Bool {
         var directory: ObjCBool = false
         return FileManager.default.fileExists(atPath: path.path, isDirectory: &directory)

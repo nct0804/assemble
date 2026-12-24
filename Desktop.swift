@@ -73,6 +73,27 @@ struct CodexSwitch {
         return id
     }
 
+    // The end of the paid period, as of the last time Codex renewed this sign-in. Reads one date from the ID token.
+    static func paidUntil(_ data: Data) -> Date? {
+        struct Login: Decodable {
+            struct Tokens: Decodable { let id_token: String }
+            let tokens: Tokens
+        }
+        struct Claims: Decodable {
+            struct Account: Decodable { let chatgpt_subscription_active_until: String? }
+            let account: Account
+            enum CodingKeys: String, CodingKey { case account = "https://api.openai.com/auth" }
+        }
+        guard let token = (try? JSONDecoder().decode(Login.self, from: data))?.tokens.id_token else { return nil }
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var body = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        body += String(repeating: "=", count: (4 - body.count % 4) % 4)
+        guard let claims = Data(base64Encoded: body).flatMap({ try? JSONDecoder().decode(Claims.self, from: $0) }),
+              let date = claims.account.chatgpt_subscription_active_until else { return nil }
+        return ISO8601DateFormatter().date(from: date)
+    }
+
     // Stage with owner-only permissions on the same volume. Never truncate a
     // working login or overwrite a concurrent refresh observed before rename.
     private func replace(_ previous: Data?, with data: Data, in directory: URL) throws {

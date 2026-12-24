@@ -27,6 +27,8 @@ struct SessionsView: View {
     @State private var collapsedMatches: Set<URL> = []
     @State private var choseProject = false
     @State private var shown: [URL: Int] = [:]
+    // The session whose linked sessions are listed below its row.
+    @State private var openChain: URL?
 
     private struct Scan: Equatable {
         let profiles: [UUID]
@@ -38,6 +40,7 @@ struct SessionsView: View {
 
     // Every action shares one column, so buttons line up from row to row.
     private static let actionWidth: CGFloat = 84
+    private static let chainID = "linked sessions"
 
     private enum RowState: Equatable {
         case ready, running, waiting(Client), opening(Client), unavailable, duplicate
@@ -156,10 +159,17 @@ struct SessionsView: View {
     }
 
     private func list(_ projects: [(key: URL, value: [LocalSession])]) -> some View {
-        MarginScroll {
-            // Not lazy: a lazy stack misjudges cards this uneven and leaves blank space to scroll.
-            VStack(spacing: 8) {
-                ForEach(projects, id: \.key) { project in card(project.key, sessions: project.value) }
+        ScrollViewReader { scroll in
+            MarginScroll {
+                // Not lazy: a lazy stack misjudges cards this uneven and leaves blank space to scroll.
+                VStack(spacing: 8) {
+                    ForEach(projects, id: \.key) { project in card(project.key, sessions: project.value) }
+                }
+            }
+            // A row at the bottom would list its linked sessions out of sight.
+            .onChange(of: openChain) {
+                guard openChain != nil else { return }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { scroll.scrollTo(Self.chainID) }
             }
         }
         .frame(height: Look.listHeight)
@@ -175,6 +185,7 @@ struct SessionsView: View {
                 ForEach(sessions.prefix(limit)) { session in
                     Divider().padding(.horizontal, 12)
                     row(session)
+                    if openChain == session.id { chain(session).id(Self.chainID) }
                 }
                 if sessions.count > limit {
                     Divider().padding(.horizontal, 12)
@@ -295,14 +306,7 @@ struct SessionsView: View {
                         .accessibilityLabel(session.updated.formatted(date: .abbreviated, time: .shortened))
                 }
                 let inWorktree = session.workspace.path != session.project.path
-                // A count, because an agent’s name here reads like the agent of this session.
-                let linked = tasks.linked(to: session, in: result?.sessions ?? [])
-                // The running label leaves room for one more, and the worktree matters more then.
-                if !linked.isEmpty && !(state == .running && inWorktree) {
-                    Label("\(linked.count) linked", systemImage: "link").fixedSize().padding(.leading, 4)
-                        .help("Same task:\n" + linked.map { "\(name($0)), \($0.home.client.agentName)" }.joined(separator: "\n"))
-                        .accessibilityLabel("\(linked.count) linked \(linked.count == 1 ? "session" : "sessions")")
-                }
+                chainButton(session, crowding: (state == .running ? 1 : 0) + (inWorktree ? 1 : 0))
                 if inWorktree {
                     Label(session.workingDirectory.lastPathComponent, systemImage: "arrow.triangle.branch")
                         .lineLimit(1).truncationMode(.middle).padding(.leading, 4)
@@ -314,6 +318,59 @@ struct SessionsView: View {
                 }
             }
         }
+    }
+
+    // Counts the task’s sessions and lists them on a click. A tooltip was slow and easy to miss.
+    @ViewBuilder private func chainButton(_ session: LocalSession, crowding: Int) -> some View {
+        let count = links(session).count
+        if count > 1 {
+            let open = openChain == session.id
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { openChain = open ? nil : session.id }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "link").imageScale(.small)
+                    // The running label and the worktree each leave less room.
+                    Text(crowding == 0 ? "\(count) linked sessions" : crowding == 1 ? "\(count) linked" : "\(count)")
+                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .fixedSize().padding(.horizontal, 6).padding(.vertical, 8)
+            }
+            .buttonStyle(QuietButtonStyle())
+            // A larger target that takes no extra room in the row.
+            .padding(.horizontal, -2).padding(.vertical, -8)
+            .accessibilityLabel("\(count) linked sessions")
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+        }
+    }
+
+    // The task’s sessions in the order of its handoffs. A deleted original stays, so the first one is always the original.
+    private func links(_ session: LocalSession) -> [ChainLink] {
+        guard let original = tasks.task(for: session)?.original else { return [] }
+        let members = tasks.chain(of: session, in: result?.sessions ?? [])
+        guard members.count > 1 else { return [] }
+        let links = members.map {
+            ChainLink(client: $0.home.client, title: name($0), started: $0.started, isSelected: $0.id == session.id)
+        }
+        return members.first.map(SessionRef.init) == original ? links
+            : [ChainLink(client: original.client, title: "No longer on this Mac", isMissing: true)] + links
+    }
+
+    private func chain(_ session: LocalSession) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Handoff order")
+                Spacer()
+                Text("Started")
+            }
+            .font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 8).frame(height: 20)
+            .accessibilityHidden(true)
+            ForEach(Array(links(session).enumerated()), id: \.offset) { ChainRow(number: $0.offset + 1, link: $0.element) }
+        }
+        .padding(4)
+        .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 12).padding(.bottom, 12)
     }
 
     private func name(_ session: LocalSession) -> String {
@@ -370,5 +427,45 @@ struct SessionsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+private struct ChainLink {
+    let client: Client
+    let title: String
+    // The time it was last used is on the session’s own row, and would not follow this order.
+    var started: Date?
+    var isMissing = false
+    // The session whose row opened the list.
+    var isSelected = false
+}
+
+private struct ChainRow: View {
+    let number: Int
+    let link: ChainLink
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let tint = link.client.tint(scheme)
+        HStack(spacing: 8) {
+            Text("\(number)").monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 10, alignment: .trailing)
+            Text(link.client.title).fontWeight(.semibold).foregroundStyle(tint).frame(width: 44, alignment: .leading)
+            Text(link.title).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(link.isMissing ? .secondary : .primary)
+            if number == 1 {
+                Text("Original").fontWeight(.medium).fixedSize()
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(tint.opacity(0.16), in: Capsule())
+            }
+            Spacer(minLength: 0)
+            if let started = link.started {
+                Text(started.relativeOrDateLabel).foregroundStyle(.secondary).fixedSize()
+                    .help(started.formatted(date: .complete, time: .shortened))
+            }
+        }
+        .font(.caption).padding(.horizontal, 8).frame(height: 24)
+        .background(.primary.opacity(link.isSelected ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(link.isSelected ? .isSelected : [])
     }
 }

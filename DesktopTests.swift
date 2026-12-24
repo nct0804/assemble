@@ -338,6 +338,16 @@ struct DesktopTests {
         precondition(freeUsage.short == nil && freeUsage.weekly == nil && freeUsage.freeStatus?.state == .limited)
         precondition(freeUsage.isFreePlan && Usage(plan: "free").isFreePlan)
         precondition(!Usage(plan: "pro").isFreePlan && !Usage().isFreePlan)
+        precondition(["plus", "prolite", "enterprise_cbp_usage_based", "hc_consumption", "unknown"].map { Usage(plan: $0).planName }
+                     == ["Plus", "Pro Lite", "Enterprise", nil, nil])
+        func login(_ claims: String) -> Data {
+            let body = Data(claims.utf8).base64EncodedString().replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+            return Data(#"{"tokens":{"account_id":"a","id_token":"x.\#(body).y"}}"#.utf8)
+        }
+        precondition(CodexSwitch.paidUntil(login(#"{"https://api.openai.com/auth":{"chatgpt_subscription_active_until":"1970-01-02T00:00:00+00:00"}}"#))
+                     == Date(timeIntervalSince1970: 86_400))
+        precondition(CodexSwitch.paidUntil(login(#"{"https://api.openai.com/auth":{}}"#)) == nil && CodexSwitch.paidUntil(Data("{}".utf8)) == nil)
         print("Claude Free identity, status, notice and quota isolation passed")
         let identity = ClaudeReading(email: "test@example.org")
         var partial = identity

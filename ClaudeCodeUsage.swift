@@ -12,6 +12,12 @@ struct ClaudeCodeUsage {
         struct Account: Decodable {
             let accountUuid: String
             let organizationUuid: String
+            let organizationType: String?
+
+            // Free accounts have their own status and no usage windows, so they are left to the Desktop reading.
+            var plan: String? {
+                ["claude_pro": "Pro", "claude_max": "Max", "claude_team": "Team", "claude_enterprise": "Enterprise"][organizationType ?? ""]
+            }
         }
         struct Cache: Decodable {
             struct Windows: Decodable {
@@ -49,7 +55,7 @@ struct ClaudeCodeUsage {
         let short = limit(cache.utilization.five_hour), weekly = limit(cache.utilization.seven_day)
         guard short != nil || weekly != nil else { return nil }
         return ClaudeCodeUsage(scope: config.scope, reading: ClaudeReading(
-            short: short, weekly: weekly, sampled: Date(timeIntervalSince1970: cache.fetchedAtMs / 1000)))
+            plan: config.oauthAccount.plan, short: short, weekly: weekly, sampled: Date(timeIntervalSince1970: cache.fetchedAtMs / 1000)))
     }
 
     // Asks only when Claude Code is signed in to one of these accounts. Waits for the command to end.

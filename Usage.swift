@@ -54,8 +54,19 @@ struct Usage: Equatable {
     var scope: String?
     var signedOut = false
     var codexIdentity: CodexIdentity?
+    // Codex only. Claude reports neither.
+    var paidUntil: Date?
+    var resetsLeft: Int?
 
     var isFreePlan: Bool { plan?.lowercased() == "free" }
+
+    var planName: String? {
+        guard let plan = plan?.lowercased(), plan != "unknown" else { return nil }
+        if let name = ["prolite": "Pro Lite", "promax": "Pro Max"][plan] { return name }
+        // Codex has internal names such as enterprise_cbp_usage_based.
+        for family in ["business", "enterprise", "edu"] where plan.contains(family) { return family.capitalized }
+        return plan.contains("_") ? nil : plan.capitalized
+    }
 
     mutating func updateCodex(_ limits: [String:Any]) {
         for key in ["primary", "secondary"] {
@@ -130,9 +141,11 @@ struct Usage: Equatable {
             result.codexIdentity = identity
             result.email = identity.email
             result.plan = reading.plan
+            result.paidUntil = reading.paidUntil
             if identity == active { return result }
             let usage = try server.request("account/rateLimits/read")
             if let limits = usage["rateLimits"] as? [String:Any] { result.updateCodex(limits) }
+            result.resetsLeft = (usage["rateLimitResetCredits"] as? [String:Any])?["availableCount"] as? Int
         } catch { return result }
         return result
     }
@@ -194,9 +207,9 @@ final class CodexServer {
         process.standardInput = input
     }
 
-    func identity(home: URL) throws -> (identity: CodexIdentity?, plan: String?) {
+    func identity(home: URL) throws -> (identity: CodexIdentity?, plan: String?, paidUntil: Date?) {
         let payload = try request("account/read", params: ["refreshToken": false])
-        if payload["account"] is NSNull { return (nil, nil) }
+        if payload["account"] is NSNull { return (nil, nil, nil) }
         guard let account = payload["account"] as? [String:Any],
               let email = account["email"] as? String, !email.isEmpty,
               let data = try CodexSwitch.login(at: home) else {
@@ -209,7 +222,7 @@ final class CodexServer {
         guard ids.allSatisfy({ $0 == workspace }) else {
             throw DesktopFailure("Codex returned a different workspace. Refresh and retry.")
         }
-        return (CodexIdentity(email: email, workspace: workspace), account["planType"] as? String)
+        return (CodexIdentity(email: email, workspace: workspace), account["planType"] as? String, CodexSwitch.paidUntil(data))
     }
 
     func stop() {

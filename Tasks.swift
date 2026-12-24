@@ -20,6 +20,7 @@ struct TaskRecord: Codable, Identifiable, Equatable {
 
     // A handoff that was opened but never sent leaves its source session alone here.
     var isLinked: Bool { sessions.count > 1 }
+    var original: SessionRef? { sessions.first }
 }
 
 @MainActor final class TaskStore: ObservableObject {
@@ -78,10 +79,12 @@ struct TaskRecord: Codable, Identifiable, Equatable {
             .sorted { ($0.updated, $0.file.path) > ($1.updated, $1.file.path) }
     }
 
-    // The other sessions of this session’s task.
-    func linked(to session: LocalSession, in sessions: [LocalSession]) -> [LocalSession] {
-        guard let task = task(for: session) else { return [] }
-        return self.sessions(of: task, in: sessions).filter { SessionRef($0) != SessionRef(session) }
+    // The task’s sessions that are still on disk, in the order they joined. Always includes this session.
+    func chain(of session: LocalSession, in sessions: [LocalSession]) -> [LocalSession] {
+        guard let task = task(for: session) else { return [session] }
+        return task.sessions.compactMap { ref in
+            ref == SessionRef(session) ? session : sessions.first { SessionRef($0) == ref }
+        }
     }
 
     func latest(of task: TaskRecord, client: Client? = nil, in sessions: [LocalSession]) -> LocalSession? {
