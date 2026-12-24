@@ -130,17 +130,17 @@ def sessions(f):
     callouts(f, scale, 500, [
         (162, "See who is still working", ["Each running conversation names its agent,", "and so does its project."]),
         (227, "Move it with one click", ["Open in Codex, or Open in Claude. The other", "agent has the conversation. Keep typing."]),
-        (345, "The original stays", ["It is never changed. The new conversation", "says where it came from."]),
+        (365, "The original stays", ["It is never changed. Linked sessions show", "where a task started and where it went."]),
         (486, "One list for both agents", ["Every local conversation, grouped by project,", "with search."])])
     f.save("sessions", png=True)
 
 
 def accounts(f):
-    scale = screenshot(f, "dashboard", 500, 499, 450)
+    scale = screenshot(f, "dashboard", 500, 499, 405)
     callouts(f, scale, 500, [
-        (122, "Both agents at a glance", ["What is left of the 5-hour and weekly", "limits, before you start a long task."]),
-        (222, "Know when it resets", ["Usage and reset time for each account,", "with a warning when it runs low."]),
-        (306, "Keep several accounts", ["Switch without signing out and in again."])], right=False)
+        (119, "Both agents at a glance", ["What is left of the 5-hour and weekly", "limits, before you start a long task."]),
+        (201, "Know when it resets", ["What is left and when it refills, for each", "account, with a warning when it runs low."]),
+        (284, "Keep several accounts", ["Switch without signing out and in again."])], right=False)
     f.save("accounts", png=True)
 
 

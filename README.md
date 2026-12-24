@@ -24,13 +24,14 @@ With Assemble you click **Open in Claude** or **Open in Codex**, and the convers
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/sessions-dark.png">
-  <img src="docs/charts/sessions-light.png" width="100%" alt="The Sessions tab with sample data. Two conversations are marked as running, one in Claude Code and one in Codex, and each project names the agents at work in it. Each conversation has a Continue button and a button that opens it in the other agent.">
+  <img src="docs/charts/sessions-light.png" width="100%" alt="The Sessions tab with sample data. Two conversations are marked as running, one in Claude Code and one in Codex, and each project names the agents at work in it. Each conversation has a Continue button and a button that opens it in the other agent. Two conversations about the same task show that they are linked.">
 </picture>
 
 ## Why Assemble
 
 - **One click, both directions.** Claude Code to Codex and back, with your goal, your decisions and the latest messages.
 - **You stay in charge.** The next agent is told to wait for your request, not to start running commands.
+- **Follow the task.** Handed-over conversations stay linked, numbered from the original to the latest.
 - **Your usage in view.** What is left and when it resets, for every account you save.
 - **Local by design.** No Assemble account, no Assemble server. Your conversations stay on your Mac until you continue one in an agent.
 
@@ -55,8 +56,10 @@ With Assemble you click **Open in Claude** or **Open in Codex**, and the convers
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/accounts-dark.png">
-  <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data: usage bars and reset times for two saved Codex accounts.">
+  <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data. Codex and Claude each show the average left of the 5-hour and weekly limits. Two saved Codex accounts show their plan, what is left, when it resets, how long the plan is valid and how many resets are left.">
 </picture>
+
+The bars show what is left, and turn orange and then red as it runs out. **Settings** can hide the percentages or show what is used instead. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
 
 Switching Codex accounts also changes the login of the Codex command line. Usage can be cached or estimated. The Claude account your Claude Code is signed in to updates by itself. For a full reading of another Claude account, choose **Open and sync** and allow Accessibility access when asked.
 
@@ -87,13 +90,8 @@ The [benchmark report](benchmarks/README.md) has all 18 experiments, including t
 
 You need macOS 14 (Sonoma) or later, on Apple silicon or Intel, and [Codex](https://openai.com/codex/) or [Claude Desktop](https://claude.com/download). Install both to move conversations between them.
 
-### Download
-
-1. Get `Assemble-0.1.0.zip` from [Releases](https://github.com/nct0804/assemble/releases), open it, and drag **Assemble** to **Applications**.
-2. Open Assemble. macOS blocks it the first time because this early version is not notarized by Apple.
-3. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
-
-If you would rather not allow that, build it yourself.
+> [!NOTE]
+> Version 0.1.0 is not released yet, so there is no download. Until then, build Assemble yourself.
 
 ### Build it yourself
 
