@@ -3,8 +3,8 @@
 set -eu
 cd "$(dirname "$0")"
 ASSEMBLE_SIGN_IDENTITY=- sh build-macos.sh
-version=$(/usr/bin/plutil -extract CFBundleShortVersionString raw .build/Assemble.app/Contents/Info.plist)
-archive="Assemble-$version.zip"
+# The name has no version, so that links to the latest release and install.sh keep working.
+archive="Assemble.zip"
 rm -f ".build/$archive"
 /usr/bin/ditto -c -k --keepParent .build/Assemble.app ".build/$archive"
 cd .build

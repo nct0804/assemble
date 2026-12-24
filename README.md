@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/nct0804/assemble/releases/latest/download/Assemble.zip"><img src="https://img.shields.io/badge/Download_for_macOS-1c7a54?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
+</p>
+
+<p align="center">
   <a href="#install">Install</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
@@ -90,8 +94,23 @@ The [benchmark report](benchmarks/README.md) has all 18 experiments, including t
 
 You need macOS 14 (Sonoma) or later, on Apple silicon or Intel, and [Codex](https://openai.com/codex/) or [Claude Desktop](https://claude.com/download). Install both to move conversations between them.
 
-> [!NOTE]
-> Version 0.1.0 is not released yet, so there is no download. Until then, build Assemble yourself.
+### Install with one line
+
+Open **Terminal**, paste this line and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nct0804/assemble/main/install.sh | sh
+```
+
+It downloads the latest release, checks it, puts Assemble in **Applications** and opens it. To update later, quit Assemble and run the line again.
+
+This early version is not notarized by Apple, and macOS does not warn you about that when an app is installed this way. You can read [the script](install.sh) first.
+
+### Install by hand
+
+1. [Download Assemble](https://github.com/nct0804/assemble/releases/latest/download/Assemble.zip), open the file, and drag **Assemble** to **Applications**.
+2. Open Assemble. macOS blocks it the first time because it is not notarized.
+3. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
 
 ### Build it yourself
 
