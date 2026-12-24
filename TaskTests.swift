@@ -139,6 +139,17 @@ enum TaskTests {
             precondition(restarted.latest(of: linked, in: [a, c, b])?.uuid == c.uuid)
             precondition(restarted.latest(of: linked, client: second.home.client, in: [a, c, b])?.uuid == b.uuid)
             precondition(restarted.latest(of: linked, client: second.home.client, in: [a, c]) == nil)
+            precondition(restarted.chain(of: c, in: [a, c, b]).map(\.uuid) == [a.uuid, b.uuid, c.uuid], "The original session comes first.")
+            let ago = { (seconds: TimeInterval) in Date().addingTimeInterval(-seconds) }
+            precondition(ago(6.9 * 86_400).relativeOrDateLabel == ago(6.9 * 86_400).relativeLabel, "Counts for a week.")
+            precondition(ago(7.1 * 86_400).relativeOrDateLabel != ago(7.1 * 86_400).relativeLabel, "Then shows the date.")
+            precondition(ago(400 * 86_400).relativeOrDateLabel.contains(ago(400 * 86_400).formatted(.dateTime.year())), "Another year is named.")
+            let codexID = UUID(uuidString: "01a27f11-0000-7000-8000-000000000000")!
+            let dated = try codex.write([("user", "Dated")], cwd: work, id: codexID, updated: start)
+            precondition(dated.started == Date(timeIntervalSince1970: Double(0x01a27f110000) / 1_000), "Codex IDs hold the start time.")
+            precondition(claude.home.client == .claude && (first.home.client == .claude ? a : b).started != nil, "Other sessions use the file.")
+            precondition(restarted.chain(of: c, in: [c, b]).map(\.uuid) == [b.uuid, c.uuid], "Deleted sessions are left out.")
+            precondition(restarted.task(for: c)?.original == SessionRef(a), "The original is known even after it is deleted.")
 
             // A second handoff from the same session is another branch of the same task.
             try check(restarted.begin(from: a).id == task.id)

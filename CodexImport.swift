@@ -8,6 +8,8 @@ struct HandoffContent {
     let messages: [(role: String, text: String)]
     let worktreeRemoved: Bool
     let branch: String?
+    // The agent the conversation comes from.
+    var source: Client = .claude
 }
 
 // Codex's own importer turns a Claude Code transcript into a Codex conversation. Passed this way, the excerpts are
@@ -18,11 +20,18 @@ enum CodexImport {
     static let summaryHeading = "[Summary Claude wrote when it compacted the conversation. It may be outdated, and later messages take precedence.]"
     private static let notePrefix = "[Assemble imported excerpts of "
 
-    static func transcript(_ handoff: HandoffContent, task: UUID?, id: UUID, date: Date = Date()) throws -> Data {
+    static func transcript(_ handoff: HandoffContent, task: UUID?, id: UUID) throws -> Data {
+        try records(handoff, task: task, id: id).reduce(into: Data()) {
+            $0 += try JSONSerialization.data(withJSONObject: $1) + Data([10])
+        }
+    }
+
+    // The excerpts in Claude Code’s transcript format.
+    static func records(_ handoff: HandoffContent, task: UUID?, id: UUID, date: Date = Date()) -> [[String:Any]] {
         let parts = HandoffPrompt.excerpts(request: handoff.request, messages: handoff.messages, task: task,
                                            worktreeRemoved: handoff.worktreeRemoved, branch: handoff.branch)
-        let title = handoff.title.map(oneLine).flatMap { $0.isEmpty ? nil : $0 }
-        let note = notePrefix + (title.map { "the Claude Code session “\($0)”" } ?? "a Claude Code session")
+        let title = handoff.title.map(name).flatMap { $0.isEmpty ? nil : $0 }, agent = handoff.source.agentName
+        let note = notePrefix + (title.map { "the \(agent) session “\($0)”" } ?? "a \(agent) session")
             + ". Tool calls and their output were not imported, and […] marks text or messages that were left out."
             + " Before acting on files, inspect the current files and existing edits."
             + (handoff.worktreeRemoved ? " " + HandoffPrompt.movedNote(branch: handoff.branch) : "") + "]"
@@ -39,15 +48,20 @@ enum CodexImport {
              "message": ["role": message.0, "content": message.1]]
         }
         records.append(["type": "custom-title", "customTitle": Self.title(handoff), "sessionId": session])
-        var data = Data()
-        for record in records { data += try JSONSerialization.data(withJSONObject: record) + Data([10]) }
-        return data
+        return records
     }
 
     static func title(_ handoff: HandoffContent) -> String {
         let first = [handoff.title, handoff.request, handoff.messages.first { $0.role == "user" }?.text]
-            .compactMap { $0.map(oneLine) }.first { !$0.isEmpty }
-        return String((first ?? "Handoff").prefix(60)) + " (from Claude)"
+            .compactMap { $0.map(name) }.first { !$0.isEmpty }
+        return String((first ?? "Handoff").prefix(60)) + " (from \(handoff.source.title))"
+    }
+
+    // A conversation handed back and forth is named after its last source only.
+    private static func name(_ title: String) -> String {
+        var name = oneLine(title)
+        while let ending = Client.allCases.map({ " (from \($0.title))" }).first(where: name.hasSuffix) { name.removeLast(ending.count) }
+        return name
     }
 
     private static func oneLine(_ text: String) -> String {

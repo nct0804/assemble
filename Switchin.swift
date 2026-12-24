@@ -33,6 +33,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
     @MainActor lazy var queue = ContinuationQueue()
     @MainActor lazy var tasks = TaskStore()
     private let popover = NSPopover()
+    @Published private(set) var popoverOpen = false
     private var popoverAnchor: NSWindow?
     private var shortcut: EventHotKeyRef?
     private var shortcutHandler: EventHandlerRef?
@@ -101,6 +102,21 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
         }
     }
 
+    private var claudeCodeAsked = Date.distantPast
+
+    @MainActor private func askClaudeCode() async {
+        claudeCodeAsked = Date()
+        let folders = accounts(for: .claude).map(\.folder)
+        let reading = await Task.detached(priority: .utility) {
+            ClaudeCodeUsage.refresh(for: Set(folders.compactMap { Usage.claude(at: $0).scope }))
+        }.value
+        guard let reading else { return }
+        for account in accounts(for: .claude) where Usage.claude(at: account.folder).scope == reading.scope {
+            ClaudeSync.save(reading, for: account.id)
+            usage[account.id] = ClaudeSync.cached(account)
+        }
+    }
+
     @MainActor func refreshClaudeUsage() {
         guard !refreshingClaudeUsage else { return }
         let folders = accounts(for: .claude).reduce(into: [String: URL]()) { folders, account in
@@ -110,24 +126,27 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
         refreshingClaudeUsage = true
         claudeUsageMessage = ""
         Task {
+            await askClaudeCode()
             let readings = await Task.detached(priority: .utility) { ClaudeSync.cached(folders) }.value
             let current = accounts(for: .claude)
             var updated = 0
-            var hasReading = false
+            var latest: Date?
             for account in current {
                 let id = account.id
                 // Preserve newer readings applied while the disk reads were in progress.
                 if let reading = readings[id], usage[id] == previous[id] { usage[id] = reading }
                 guard let reading = usage[id], let date = reading.sampled ?? reading.freeStatus?.checked else { continue }
-                hasReading = true
+                latest = max(latest ?? date, date)
                 if date > (previous[id]?.sampled ?? previous[id]?.freeStatus?.checked ?? .distantPast) {
                     updated += 1
                 }
             }
             if updated > 0 {
-                claudeUsageMessage = "New local readings for \(updated) of \(current.count) Claude accounts."
+                claudeUsageMessage = "New readings for \(updated) of \(current.count) Claude accounts."
+            } else if let latest, Date().timeIntervalSince(latest) < 300 {
+                claudeUsageMessage = "Claude readings are up to date."
             } else {
-                claudeUsageMessage = hasReading ? "No newer local Claude readings." : "No local Claude readings available yet."
+                claudeUsageMessage = "No newer Claude readings. For a new one, choose Open and sync in Settings."
             }
             refreshingClaudeUsage = false
         }
@@ -145,6 +164,8 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
 
     @MainActor func refreshUsage() {
         refreshClaudeCards()
+        // Opening the popover again and again must not start Claude Code every time.
+        if Date().timeIntervalSince(claudeCodeAsked) >= 60 { Task { await askClaudeCode() } }
         guard !switchingCodex else { return }
         guard !refreshingUsage else { refreshAgain = true; return }
         refreshingUsage = true
@@ -363,7 +384,10 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
         popoverAnchor = nil
     }
 
+    func popoverWillShow(_ notification: Notification) { popoverOpen = true }
+
     func popoverDidClose(_ notification: Notification) {
+        popoverOpen = false
         discardPopoverAnchor()
     }
 

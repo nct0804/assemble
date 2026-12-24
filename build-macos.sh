@@ -25,9 +25,10 @@ contents="$staged/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp docs/brand/Assemble.icns docs/brand/MenuMark.pdf "$contents/Resources/"
 for arch in arm64 x86_64; do
-    swiftc -target "$arch-apple-macos14.0" -module-cache-path .build/modules \
+    swiftc -O -target "$arch-apple-macos14.0" -module-cache-path .build/modules \
         Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift Accounts.swift Sessions.swift \
-        SessionsView.swift SessionActivity.swift Tasks.swift CompressedSessions.swift CodexImport.swift -o "$scratch/$arch"
+        SessionsView.swift SessionActivity.swift Tasks.swift CompressedSessions.swift CodexImport.swift ClaudeImport.swift \
+        ClaudeCodeUsage.swift -o "$scratch/$arch"
 done
 lipo -create "$scratch/arm64" "$scratch/x86_64" -output "$contents/MacOS/Assemble"
 cat > "$contents/Info.plist" <<'PLIST'
@@ -40,7 +41,8 @@ cat > "$contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Assemble</string>
     <key>CFBundleDisplayName</key><string>Assemble</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>3</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
 </dict>

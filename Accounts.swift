@@ -149,18 +149,52 @@ struct CompactLabelStyle: LabelStyle {
     }
 }
 
+// Names the agent that is working on a turn. Color repeats the name, and never replaces it.
 struct RunningLabel: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let agent: Client
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Label {
-            Text("Running").foregroundStyle(.primary)
-        } icon: {
-            Image(systemName: "ellipsis.circle.fill").foregroundStyle(Color.accentColor)
-                .symbolEffect(.pulse, isActive: !reduceMotion)
+        let tint = agent.tint(scheme)
+        HStack(spacing: 5) {
+            Circle().fill(tint).frame(width: 6, height: 6)
+            Text("Running in ").foregroundColor(.primary) + Text(agent.agentName).bold().foregroundColor(tint)
         }
-        .labelStyle(CompactLabelStyle()).fixedSize()
-        .help("The agent is working on a turn").accessibilityLabel("Agent running")
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(tint.opacity(scheme == .dark ? 0.16 : 0.11), in: Capsule())
+        .fixedSize()
+        .help("\(agent.agentName) is working on a turn")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Running in \(agent.agentName)")
+    }
+}
+
+struct RunningAgents: View {
+    let agents: [Client]
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(agents, id: \.self) { agent in
+                HStack(spacing: 4) {
+                    Circle().frame(width: 6, height: 6)
+                    Text(agent.title).fontWeight(.semibold)
+                }
+                .foregroundStyle(agent.tint(scheme))
+            }
+        }
+        .fixedSize()
+        .help("Running in " + names).accessibilityElement(children: .ignore).accessibilityLabel("Running in " + names)
+    }
+
+    private var names: String { agents.map(\.agentName).joined(separator: " and ") }
+}
+
+struct OpenInLabel: View {
+    let destination: Client
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Text("Open in ") + Text(destination.title).bold().foregroundColor(destination.tint(scheme))
     }
 }
 
@@ -193,62 +227,127 @@ struct Notice<Actions: View>: View {
 
 extension Client {
     var agentName: String { self == .codex ? "Codex" : "Claude Code" }
+
+    func tint(_ scheme: ColorScheme) -> Color {
+        switch self {
+        case .codex: scheme == .dark ? Color(red: 0.52, green: 0.74, blue: 1) : Color(red: 0.08, green: 0.36, blue: 0.78)
+        case .claude: scheme == .dark ? Color(red: 0.95, green: 0.62, blue: 0.46) : Color(red: 0.66, green: 0.28, blue: 0.13)
+        }
+    }
 }
 
 extension Date {
     var relativeLabel: String {
         -timeIntervalSinceNow < 60 ? "now" : formatted(.relative(presentation: .numeric, unitsStyle: .narrow))
     }
+
+    // Counts up to a week. After that a date says more than “2 wk ago”, and tells old sessions apart.
+    var relativeOrDateLabel: String {
+        if -timeIntervalSinceNow < 7 * 86_400 { return relativeLabel }
+        let day = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        return formatted(Calendar.current.isDate(self, equalTo: Date(), toGranularity: .year) ? day : day.year())
+    }
 }
 
-struct Meter: View {
-    let title: String
-    let limit: Limit?
-    let now: Date
+struct UsageBar: View {
+    // Percent of the allowance used, or nil without a current reading.
+    let used: Double?
+    let remaining: Bool
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("remaining") private var remaining = false
-    @AppStorage("showClock") private var showClock = true
 
-    // The local time is optional. A missing or overdue reset is always explained.
-    private var caption: String? {
-        let style = Date.FormatStyle.dateTime.weekday(.abbreviated).hour().minute()
-        let expired = (limit?.reset ?? .distantFuture) <= now
-        if expired { return "Refresh due" }
-        if let reset = limit?.reset { return showClock ? "Resets \(reset.formatted(style))" : nil }
-        if let estimate = limit?.estimatedReset, estimate > now { return showClock ? "Est. \(estimate.formatted(style))" : nil }
-        return limit?.inactive == true ? "Starts on first message" : "Reset unavailable"
+    var body: some View {
+        GeometryReader { track in
+            Capsule().fill(.primary.opacity(used == nil ? 0.06 : 0.1))
+                .overlay(alignment: .leading) {
+                    if let used {
+                        let shown = remaining ? 100 - used : used
+                        let color: Color = used >= 90 ? .red.opacity(0.8) : used >= 70 ? .orange.opacity(0.85) : Look.accent(colorScheme)
+                        // Never narrower than its round ends, unless there is nothing to show.
+                        Capsule().fill(color).frame(width: shown <= 0 ? 0 : max(track.size.height, track.size.width * shown / 100))
+                    }
+                }
+        }
+        .frame(height: 4)
+    }
+}
+
+// The publisher's own logo, read from its installed app so that none is bundled here.
+struct ClientLogo: View {
+    let client: Client
+
+    @MainActor private static let logos: [Client:(image: NSImage, template: Bool)] = Client.allCases.reduce(into: [:]) { logos, client in
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: client.bundleID) else { return }
+        let name = client == .codex ? "chatgptTemplate@2x.png" : "TrayIconTemplate@3x.png"
+        if let image = NSImage(contentsOf: app.appendingPathComponent("Contents/Resources/" + name)) {
+            logos[client] = (image, true)
+        } else {
+            logos[client] = (NSWorkspace.shared.icon(forFile: app.path), false)
+        }
     }
 
     var body: some View {
+        Group {
+            if let logo = Self.logos[client] {
+                Image(nsImage: logo.image).renderingMode(logo.template ? .template : .original)
+                    .resizable().interpolation(.high).scaledToFit()
+                    // Claude's menu bar image has a wide margin.
+                    .scaleEffect(logo.template && client == .claude ? 1.3 : 1)
+                    .foregroundStyle(client == .claude ? Color(red: 0.85, green: 0.47, blue: 0.34) : .primary)
+            } else {
+                Image(systemName: client == .codex ? "terminal" : "text.bubble")
+            }
+        }
+        .frame(width: 17, height: 17).accessibilityHidden(true)
+    }
+}
+
+// Both windows of one account. A grid keeps their bars the same length.
+struct Meters: View {
+    let usage: Usage
+    let now: Date
+    @AppStorage("showRemaining") private var remaining = true
+    @AppStorage("showPercentages") private var percentages = true
+    @AppStorage("showClock") private var showClock = true
+
+    var body: some View {
+        Grid(horizontalSpacing: 8, verticalSpacing: 5) {
+            row(.short, usage.short)
+            row(.weekly, usage.weekly)
+        }
+        .font(.caption).monospacedDigit().lineLimit(1)
+    }
+
+    private func row(_ window: UsageWindow, _ limit: Limit?) -> some View {
         let expired = (limit?.reset ?? .distantFuture) <= now
         let used = expired ? nil : limit?.used
         let percent = used.map { remaining ? 100 - $0 : $0 }
-        let color: Color = (used ?? 0) >= 90 ? .red.opacity(0.8) : (used ?? 0) >= 70 ? .orange.opacity(0.8) : Look.accent(colorScheme)
-        VStack(spacing: 5) {
-            HStack(spacing: 5) {
-                Text(title).fontWeight(.semibold)
-                Text(percent.map { "\($0)% " + (remaining ? "left" : "used") } ?? "—").foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                if let caption { Text(caption).foregroundStyle(.secondary) }
-            }
-            if let percent {
-                GeometryReader { track in
-                    Capsule().fill(.primary.opacity(0.09))
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(color).frame(width: track.size.width * CGFloat(percent) / 100)
-                        }
-                }
-                .frame(height: 4)
+        let caption = caption(limit, expired: expired)
+        return GridRow {
+            Text(window.abbreviation).fontWeight(.semibold).gridColumnAlignment(.leading).accessibilityHidden(true)
+            UsageBar(used: used.map(Double.init), remaining: remaining)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(title)
-                .accessibilityValue("\(percent) percent " + (remaining ? "remaining" : "used"))
-            } else {
-                Capsule().fill(.primary.opacity(0.06))
-                    .frame(height: 4).accessibilityLabel("Usage unavailable")
+                .accessibilityLabel(window.title)
+                .accessibilityValue(percent.map { "\($0) percent " + (remaining ? "remaining" : "used") } ?? "Usage unavailable")
+            if percentages {
+                Text(percent.map { "\($0)%" } ?? "—").fontWeight(.medium).fixedSize()
+                    .frame(minWidth: 34, alignment: .trailing).accessibilityHidden(true)
             }
+            // The usual width of a date, so bars also line up from card to card.
+            Text(caption ?? "").foregroundStyle(.secondary).fixedSize()
+                .frame(minWidth: showClock ? 122 : 0, alignment: .trailing).gridColumnAlignment(.trailing)
         }
-        .font(.caption).monospacedDigit().lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // The local time is optional. A missing or overdue reset is always explained.
+    private func caption(_ limit: Limit?, expired: Bool) -> String? {
+        func time(_ date: Date) -> String {
+            let hour = Date.FormatStyle.dateTime.hour().minute()
+            return date.formatted(date.timeIntervalSince(now) < 86_400 ? hour : hour.day().month(.abbreviated))
+        }
+        if expired { return "Refresh due" }
+        if let reset = limit?.reset { return showClock ? "Resets " + time(reset) : nil }
+        if let estimate = limit?.estimatedReset, estimate > now { return showClock ? "Est. " + time(estimate) : nil }
+        return limit?.inactive == true ? "Starts on first message" : "Reset unavailable"
     }
 }
 
@@ -263,7 +362,9 @@ struct AccountsView: View {
     @AppStorage("provider") private var client: Client = .codex
     @AppStorage("maskEmails") private var mask = false
     @AppStorage("refreshMinutes") private var minutes = 5
-    @AppStorage("remaining") private var remaining = false
+    // Bars read like a battery by default: fuller means more left.
+    @AppStorage("showRemaining") private var remaining = true
+    @AppStorage("showPercentages") private var percentages = true
     @AppStorage("showClock") private var showClock = true
     @State private var section = Section.accounts
     @AppStorage("discoverSessions") private var discoverSessions = true
@@ -282,13 +383,17 @@ struct AccountsView: View {
         owner.accounts(for: client)
     }
 
+    private func averageUsed(_ provider: Client, _ window: UsageWindow) -> Double? {
+        owner.averageRemaining(for: provider, window: window, at: now).map { 100 - $0 }
+    }
+
+    private func percent(_ used: Double?) -> String {
+        used.map { "\(Int((remaining ? 100 - $0 : $0).rounded()))%" } ?? "—"
+    }
+
     private func allowanceSummary(_ provider: Client) -> String {
-        let readings = UsageWindow.allCases.map { window in
-            let percent = owner.averageRemaining(for: provider, window: window, at: now)
-                .map { "\(Int($0.rounded()))%" } ?? "—"
-            return "\(window.abbreviation) \(percent)"
-        }
-        return readings.joined(separator: " · ")
+        UsageWindow.allCases.map { "\($0.title) " + percent(averageUsed(provider, $0)) }.joined(separator: ", ")
+            + (remaining ? " average remaining" : " average used")
     }
 
     private var canRefreshClaude: Bool {
@@ -350,12 +455,9 @@ struct AccountsView: View {
         if owner.activeIDs[account.client] == account.id {
             HStack(spacing: 5) {
                 Circle().frame(width: 6, height: 6)
-                Text("Active")
+                Text("Active").font(.caption.weight(.semibold))
             }
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(Look.accent(colorScheme))
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Look.accent(colorScheme).opacity(0.12), in: Capsule())
                 .fixedSize()
                 .help("Most recently active verified instance of this app that is still running")
         }
@@ -365,18 +467,50 @@ struct AccountsView: View {
         opening != nil || owner.switchingCodex || owner.switchingClaude || owner.adding == client
     }
 
+    @ViewBuilder private func footer(_ account: DesktopAccount, _ data: Usage) -> some View {
+        Group {
+            if account.client == .claude {
+                if let sampled = data.sampled {
+                    Text("Last reading \(sampled.relativeLabel)")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .help(sampled.formatted(date: .abbreviated, time: .shortened))
+                }
+            } else {
+                // A past date only means that Codex has not renewed this sign-in since.
+                let until = data.isFreePlan ? nil : data.paidUntil.flatMap { $0 > now ? $0 : nil }
+                if until != nil || data.resetsLeft != nil {
+                    HStack {
+                        if let until {
+                            Text("Valid until " + until.formatted(.dateTime.day().month(.abbreviated).year()))
+                                .help("The paid period known to this sign-in. A renewal can take a while to appear.")
+                        }
+                        Spacer(minLength: 8)
+                        if let resets = data.resetsLeft {
+                            Text("Resets left: \(resets)").help("Usage limit resets you can still use in Codex")
+                        }
+                    }
+                }
+            }
+        }
+        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+    }
+
     private func card(_ account: DesktopAccount) -> some View {
         let data = owner.usage[account.id] ?? Usage()
         let isSelected = account.client == .codex ? owner.activeIDs[.codex] == account.id
             : account.id == (owner.selected[account.client.rawValue] ?? owner.activeIDs[account.client])
         return Button { open(account) } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(email(account))
-                        .fontWeight(.semibold)
+                        .font(.callout.weight(.semibold))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // The line below already names a free plan.
+                    if !data.isFreePlan, let plan = data.planName {
+                        Text(plan).font(.caption).foregroundStyle(.secondary).fixedSize()
+                    }
+                    Spacer(minLength: 8)
                     if opening == account.id {
                         ProgressView().controlSize(.mini).accessibilityLabel("Opening")
                     } else {
@@ -400,19 +534,11 @@ struct AccountsView: View {
                     }.font(.caption).foregroundStyle(.secondary)
                 }
                 if !data.signedOut, !data.isFreePlan || (account.client == .codex && (data.short != nil || data.weekly != nil)) {
-                    VStack(spacing: 12) {
-                        Meter(title: "5 hours", limit: data.short, now: now)
-                        Meter(title: "Weekly", limit: data.weekly, now: now)
-                        if account.client == .claude, let sampled = data.sampled {
-                            Text("Last reading \(sampled.relativeLabel)")
-                                .font(.caption).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .help(sampled.formatted(date: .abbreviated, time: .shortened))
-                        }
-                    }
+                    Meters(usage: data, now: now)
+                    footer(account, data)
                 }
             }
-            .padding(12)
+            .padding(.horizontal, 12).padding(.vertical, 9)
         }
         .buttonStyle(PanelButtonStyle(selected: isSelected))
         .disabled(busy)
@@ -438,7 +564,7 @@ struct AccountsView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if section == .accounts {
-                refreshButton(client == .claude ? "Check local usage for all Claude accounts" : "Refresh usage",
+                refreshButton(client == .claude ? "Check usage for all Claude accounts" : "Refresh usage",
                               running: client == .claude ? owner.refreshingClaudeUsage : owner.refreshingUsage) {
                     if client == .claude {
                         now = Date()
@@ -474,21 +600,30 @@ struct AccountsView: View {
                 ForEach(Client.allCases, id: \.self) { provider in
                     let isSelected = client == provider
                     Button { client = provider } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label(provider.title, systemImage: provider == .codex ? "terminal" : "text.bubble")
-                                .font(.callout.weight(.semibold))
-                                .labelStyle(CompactLabelStyle())
-                            Text(allowanceSummary(provider) + " left")
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            HStack(spacing: 6) {
+                                ClientLogo(client: provider)
+                                Text(provider.title).font(.callout.weight(.semibold)).fixedSize()
+                            }
+                            VStack(spacing: 3) {
+                                ForEach(UsageWindow.allCases, id: \.self) { window in
+                                    let used = averageUsed(provider, window)
+                                    HStack(spacing: 5) {
+                                        Text(window.abbreviation).foregroundStyle(.secondary).frame(width: 13, alignment: .leading)
+                                        UsageBar(used: used, remaining: remaining)
+                                        if percentages { Text(percent(used)).fixedSize().frame(width: 32, alignment: .trailing) }
+                                    }
+                                    .font(.system(size: 10, weight: .medium)).monospacedDigit().frame(height: 11)
+                                }
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .padding(.horizontal, 10).frame(height: 42)
                     }
                     .buttonStyle(PanelButtonStyle(selected: isSelected))
                     .accessibilityLabel(provider.title)
-                    .accessibilityValue(allowanceSummary(provider) + " average remaining")
+                    .accessibilityValue(allowanceSummary(provider))
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    .help("Average remaining allowance across accounts")
+                    .help(remaining ? "Average allowance left across accounts" : "Average allowance used across accounts")
                 }
             }
             accountList
@@ -587,6 +722,8 @@ struct AccountsView: View {
     private var preferences: some View {
         VStack(alignment: .leading, spacing: 20) {
             group("Usage") {
+                option("Show percentages", isOn: $percentages)
+                separator
                 option("Show remaining allowance", isOn: $remaining)
                 separator
                 option("Show local reset time", isOn: $showClock)
@@ -699,8 +836,8 @@ struct AccountsView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(email(account)).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
-                        if let plan = owner.usage[account.id]?.plan {
-                            Text(plan.capitalized).font(.callout).foregroundStyle(.secondary)
+                        if let plan = owner.usage[account.id]?.planName {
+                            Text(plan).font(.callout).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
@@ -753,7 +890,7 @@ struct AccountsView: View {
                 case .sessions:
                     SessionsView(profiles: owner.profiles, claudeAccounts: owner.accounts(for: .claude),
                                  queue: owner.queue, tasks: owner.tasks,
-                                 error: $sessionError, refresh: sessionRefresh,
+                                 error: $sessionError, refresh: sessionRefresh, isVisible: owner.popoverOpen,
                                  openClaudeSession: owner.openClaudeSession)
                 case .settings: MarginScroll { preferences }.frame(maxHeight: 470)
                 }

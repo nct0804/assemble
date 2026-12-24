@@ -9,3 +9,12 @@ Read a whole 62 MB Claude transcript for a handoff,1.1,seconds,1 file,2026-12-16
 Codex importer (isolated home),0.1,seconds,1 import,2026-12-17,n/a,
 Codex importer (real ~/.codex),0.2,seconds,1 import,2026-12-21,n/a,
 Assemble import end to end,0.13,seconds,1 import,2026-12-21,debug,Temporary home folder removed afterwards
+CPU with the Sessions tab open (before),17.45,percent of one core,24 s,2026-12-23,debug,Commit 0957771; an endless icon animation redrew the window
+CPU with the Sessions tab open (after),0.16,percent of one core,24 s,2026-12-23,release,Animation removed; unchanged transcripts are not read again
+CPU with the window closed (before),19.12,percent of one core,32 s,2026-12-23,debug,The hidden window kept animating and rescanning every 30 seconds
+CPU with the window closed (after),0.03,percent of one core,32 s,2026-12-23,release,Scanning stops when the window closes
+Memory (before),190,MB peak footprint,3 runs,2026-12-23,debug,"Median, Sessions tab open for 18 s after launch"
+Memory (after),53,MB peak footprint,3 runs,2026-12-23,release,"Median, same test"
+Refresh the session list (before),2.34,seconds,271 sessions,2026-12-23,debug,Every refresh read every transcript
+Refresh the session list (after),0.054,seconds,271 sessions,2026-12-23,release,Only changed transcripts are read; the first scan takes 1.7 s
+Store a Codex conversation in Claude,2.5,seconds,1 conversation (137 MB),2026-12-23,debug,E17; includes starting Claude Code

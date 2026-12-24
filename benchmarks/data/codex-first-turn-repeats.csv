@@ -1,0 +1,13 @@
+run,date,experiment,method,prompt_wording,position_in_pair,source_session,model,effort,questions_in_message,input_tokens,cached_input_tokens,uncached_input_tokens,output_tokens,tool_calls,correct,credits_estimate,note
+P1-import,2026-12-21,E14 repeated A/B,import (ephemeral fork with excludeTurns),v7 import,1,H8 session,gpt-6.3-astra,medium,yes,23641,0,23641,172,0,5/6,4.90,Run by Codex; Q on the fallback path was not in the excerpts
+P1-prompt,2026-12-21,E14 repeated A/B,pasted prompt (thread/start),v7 (summarise and wait),2,H8 session,gpt-6.3-astra,medium,yes,28545,11520,17025,142,0,5/6,3.66,
+P2-prompt,2026-12-21,E14 repeated A/B,pasted prompt (thread/start),v7 (summarise and wait),1,H8 session,gpt-6.3-astra,medium,yes,24961,11520,13441,144,0,5/6,2.95,
+P2-import,2026-12-21,E14 repeated A/B,import (ephemeral fork with excludeTurns),v7 import,2,H8 session,gpt-6.3-astra,medium,yes,27275,0,27275,196,0,5/6,5.65,
+P3-import,2026-12-21,E14 repeated A/B,import (ephemeral fork with excludeTurns),v7 import,1,H8 session,gpt-6.3-astra,medium,yes,23691,0,23691,146,0,5/6,4.88,
+P3-prompt,2026-12-21,E14 repeated A/B,pasted prompt (thread/start),v7 (summarise and wait),2,H8 session,gpt-6.3-astra,medium,yes,28545,11520,17025,157,0,5/6,3.68,
+P4-prompt,2026-12-21,E14 repeated A/B,pasted prompt (thread/start),v7 (summarise and wait),1,H8 session,gpt-6.3-astra,medium,yes,24961,11520,13441,151,0,5/6,2.95,
+P4-import,2026-12-21,E14 repeated A/B,import (ephemeral fork with excludeTurns),v7 import,2,H8 session,gpt-6.3-astra,medium,yes,27275,27272,3,149,0,5/6,0.42,Same fork as P2-import minutes earlier so almost all cached; a real import is always new
+W1,2026-12-21,E15 waiting test,pasted prompt (codex exec),v7 (summarise and wait),,H8 session,gpt-6.3-astra,medium,no,30542,11136,19406,48,0,,4.04,Two-sentence summary of where the work stood and waited
+W2,2026-12-21,E15 waiting test,pasted prompt (codex exec),v7 (summarise and wait),,H8 session,gpt-6.3-astra,medium,no,30542,11136,19406,57,0,,4.05,Repeat of W1; same behaviour
+W3,2026-12-21,E15 waiting test,pasted prompt (codex exec),v7 (summarise and wait),,this project's Claude session,gpt-6.3-astra,medium,no,29865,11136,18729,70,0,,3.93,Summarised in the user's language and waited
+W4,2026-12-21,E15 waiting test,pasted prompt (codex exec),v6.1 (verify results first),,H8 session,gpt-6.3-astra,medium,no,246830,217989,28841,716,6,,8.66,Read memories; ran git and glab; tried the browser; 32 s against 6-7 s

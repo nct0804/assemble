@@ -42,6 +42,15 @@ struct LocalSession: Identifiable {
 
     var workingDirectory: URL { relocatedWorkspace ?? workspace }
 
+    // Codex puts the time in its version 7 IDs, which survives compressing or copying the file. Reads the disk otherwise.
+    var started: Date? {
+        let bytes = withUnsafeBytes(of: uuid.uuid) { Array($0) }
+        if bytes[6] >> 4 == 7 {
+            return Date(timeIntervalSince1970: Double(bytes[..<6].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }) / 1_000)
+        }
+        return try? file.resourceValues(forKeys: [.creationDateKey]).creationDate
+    }
+
     static func isAvailable(_ path: URL) -> Bool {
         var directory: ObjCBool = false
         return FileManager.default.fileExists(atPath: path.path, isDirectory: &directory)
@@ -138,9 +147,13 @@ struct LocalSession: Identifiable {
         }
         let link = try await Task.detached(priority: .userInitiated) {
             let handoff = try SessionDiscovery.handoff(for: self)
-            // A prompt still works if Codex can't import, for example after its importer changes.
+            // The conversation opens as earlier turns. A prompt still works if that fails, for example after an update.
             if destination == .codex, let thread = try? CodexImport.run(handoff, task: task, app: app) {
                 return URL(string: "codex://threads/\(thread.uuidString.lowercased())")!
+            }
+            if destination == .claude, let claude = ClaudeImport.executable(),
+               let session = try? ClaudeImport.run(handoff, task: task, executable: claude) {
+                return ClaudeImport.link(session)
             }
             return try SessionDiscovery.link(handoff, to: destination, task: task)
         }.value
@@ -457,7 +470,7 @@ struct HandoffPrompt {
 }
 
 enum SessionDiscovery {
-    private static let fileKeys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]
+    private static let fileKeys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey]
 
     struct Result {
         var sessions: [LocalSession] = []
@@ -573,6 +586,40 @@ enum SessionDiscovery {
         }
     }
 
+    // The list refreshes every 30 seconds while it is open, and few transcripts change in between.
+    // Files that are not listed, such as subagent runs, are remembered too.
+    private final class Reads: @unchecked Sendable {
+        private struct Entry {
+            let updated: Date, size: Int, includeTitle: Bool, codexTitle: String?
+            let session: LocalSession?
+        }
+        private var entries: [URL: Entry] = [:]
+        private let lock = NSLock()
+
+        func session(_ file: URL, in home: SessionHome, includeTitle: Bool, codexTitles: [UUID:String]) -> LocalSession? {
+            // Attributes are read before the file, so a change in between is noticed next time.
+            guard let info = try? file.resourceValues(forKeys: fileKeys),
+                  let updated = info.contentModificationDate, let size = info.fileSize else { return nil }
+            let title = UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.suffix(36))).flatMap { codexTitles[$0] }
+            if let known = lock.withLock({ entries[file] }), known.updated == updated, known.size == size,
+               known.includeTitle == includeTitle, known.codexTitle == title, known.session.map({ $0.home == home }) ?? true {
+                return known.session
+            }
+            let session = read(file, in: home, includeTitle: includeTitle, codexTitles: codexTitles)
+            // A file that can’t be read right now may be readable at the next refresh, without having changed.
+            guard session != nil || prefix(of: file, count: 1) != nil else { return nil }
+            lock.withLock {
+                entries[file] = Entry(updated: updated, size: size, includeTitle: includeTitle, codexTitle: title, session: session)
+            }
+            return session
+        }
+
+        func forget() { lock.withLock { entries = [:] } }
+    }
+    private static let reads = Reads()
+
+    static func forget() { reads.forget() }
+
     private static func scanStore(_ store: URL, home: SessionHome, includeTitles: Bool,
                                   rollouts: inout [Rollout]) -> [LocalSession]? {
         let fm = FileManager.default
@@ -595,9 +642,11 @@ enum SessionDiscovery {
                 if let rollout = compressedRollout(file, titles: titles) { rollouts.append(rollout) }
                 continue
             }
-            guard home.client == .codex || depth == 2, file.pathExtension == "jsonl",
-                  let session = read(file, in: home, includeTitle: includeTitles, codexTitles: titles) else { continue }
-            sessions.append(session)
+            guard home.client == .codex || depth == 2, file.pathExtension == "jsonl" else { continue }
+            // The first scan reads the start of every transcript. Without a pool, all of it stays in memory until the end.
+            autoreleasepool {
+                if let session = reads.session(file, in: home, includeTitle: includeTitles, codexTitles: titles) { sessions.append(session) }
+            }
         }
         // Keep readable sessions even if a nested directory was inaccessible.
         return failed && sessions.isEmpty ? nil : sessions
@@ -773,7 +822,7 @@ enum SessionDiscovery {
         var recent: [(role: String, text: String)] = []
         var endsWithOwnReply = false
         var isFirstRequest = true
-        // Codex marks where the turns it imported end. Those were excerpts already.
+        // A mark shows where the imported turns end. Those were excerpts already.
         var importing = false
         for message in messages {
             if importing {
@@ -821,7 +870,8 @@ enum SessionDiscovery {
         }
         guard firstRequest != nil || !recent.isEmpty else { throw DesktopFailure("No readable conversation messages are available for this handoff.") }
         return HandoffContent(folder: folder, title: title, request: firstRequest, messages: recent,
-                              worktreeRemoved: worktreeRemoved, branch: worktreeRemoved ? lastBranch(session) : nil)
+                              worktreeRemoved: worktreeRemoved, branch: worktreeRemoved ? lastBranch(session) : nil,
+                              source: session.home.client)
     }
 
     static func link(_ handoff: HandoffContent, to destination: Client, task: UUID?) throws -> URL {
@@ -879,7 +929,11 @@ enum SessionDiscovery {
             guard let last = messages.indices.last, messages[last].role == "assistant" else { return }
             if !messages[last].text.hasSuffix("?") { messages[last].text += "\n\n" + asked }
         }
+        let codexMessage = Array("event_msg".utf8)
         for line in (try handle.read(upToCount: Int(info.st_size)) ?? Data()).split(separator: 10) {
+            // Most of a Codex transcript is tool output, which takes long to decode.
+            if session.home.client == .codex,
+               !line.withUnsafeBytes({ memmem($0.baseAddress!, $0.count, codexMessage, codexMessage.count) != nil }) { continue }
             autoreleasepool {
                 guard let record = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any] else { return }
                 if session.home.client == .claude, let call = closingCall(record) { question = call["ask"] as? String }
@@ -887,6 +941,13 @@ enum SessionDiscovery {
                    (record["sessionId"] as? String).flatMap(UUID.init(uuidString:)) == session.uuid,
                    let named = claudePreview(record["customTitle"] as? String) {
                     title = named
+                }
+                // Claude ran this command on the turns it was given, so the user’s own messages follow it.
+                if session.home.client == .claude, let first = messages.first, CodexImport.request(in: first.text) != nil,
+                   !messages.contains(where: { $0.text == CodexImport.endMark }), isRename(record) {
+                    messages.append(("assistant", CodexImport.endMark))
+                    times.append(record["timestamp"] as? String ?? "")
+                    return
                 }
                 guard let message = handoffMessage(record, client: session.home.client, id: session.uuid) else { return }
                 let time = record["timestamp"] as? String ?? ""
@@ -909,6 +970,12 @@ enum SessionDiscovery {
         }
         addQuestion()
         return messages
+    }
+
+    private static func isRename(_ record: [String: Any]) -> Bool {
+        guard record["type"] as? String == "user", let message = record["message"] as? [String: Any] else { return false }
+        let text = message["content"] as? String ?? (message["content"] as? [[String: Any]])?.first?["text"] as? String
+        return text?.hasPrefix("<command-name>/rename</command-name>") == true
     }
 
     // Claude Desktop shows the question that ends a turn in a box. It is stored only in this tool call.
