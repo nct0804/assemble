@@ -4,9 +4,11 @@ Thank you for helping. Bug reports, test results and small fixes are all welcome
 
 ## Before you start
 
-- **Small fixes** can go straight to a pull request.
-- **Anything larger**, such as a new feature or a change to how accounts or conversations are stored, starts with an [issue](https://github.com/nct0804/assemble/issues). That way you don’t spend time on something that can’t be merged.
-- **Other agents**, such as OpenCode and Antigravity, are on the [roadmap](README.md#roadmap). Claude Code and Codex come first, so please open an issue before you start on another one.
+**Not every pull request will be accepted.** To be sure your work is not wasted, ask first: open a [draft pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) that describes the change you want to make, with little or no code. You will get feedback, and an answer on whether the change would be adopted, before you spend time on it. An [issue](https://github.com/nct0804/assemble/issues) works just as well.
+
+- **Small fixes**, such as a typo or a clear bug, don’t need this. Send them directly.
+- **Larger changes** do, such as a new feature or a change to how accounts or conversations are stored.
+- **Other agents**, such as OpenCode and Antigravity, do too. They are on the [roadmap](README.md#roadmap), but Claude Code and Codex come first.
 
 Assemble does not switch accounts by itself when a limit runs out, and does not help people share an account. Changes that add either will not be merged. [Am I allowed to use several accounts?](README.md#am-i-allowed) explains why.
 
@@ -21,6 +23,15 @@ Assemble does not switch accounts by itself when a limit runs out, and does not 
 Issues are public. Leave out sign-in files, account emails, private conversations and anything from `~/Library/Application Support/Switchin`. Blur emails and titles in screenshots.
 
 **Found a security problem?** Do not open an issue. [Report it privately](https://github.com/nct0804/assemble/security/advisories/new) instead, so that only the maintainer sees it. You need a GitHub account.
+
+## Add a translation
+
+Assemble and its documentation are in English only so far.
+
+- **README and guide:** translations are welcome now. Put the language code in the file name, such as `README.vi.md` or `docs/guide.vi.md`, and link to it at the top of the English version. Keep the button names in English, because that is what people see in the app. Say in the pull request whether you speak the language or used a translation tool.
+- **The app:** not ready for translations yet, because its text is written directly in the code. If you would like to help prepare it, open a draft pull request with your idea first.
+
+Please also say whether you can help keep the translation up to date.
 
 ## Build and test
 
@@ -38,7 +49,7 @@ open .build/Assemble.app
 - **Your build is not a sandbox.** It uses the same saved accounts and settings as an installed Assemble. Quit the installed app first, and finish any active work before you switch accounts.
 - Without a signing certificate, macOS may ask for Accessibility access again after each build. The [guide](docs/guide.md#development) covers signing.
 
-## Find your way around
+## Contribute code
 
 | To change | Look in |
 | --- | --- |
