@@ -8,7 +8,8 @@ installed_app="$applications/Contextcrew.app"
 
 ours() {
     [ ! -L "$1" ] &&
-        [ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist" 2>/dev/null || true)" = "local.switchin.prototype" ]
+        [ "$(/usr/bin/plutil -extract CFBundleName raw "$1/Contents/Info.plist" 2>/dev/null || true)" = "Contextcrew" ] &&
+        [ -f "$1/Contents/Resources/MenuMark.pdf" ]
 }
 
 if [ ! -d "$source_app" ]; then

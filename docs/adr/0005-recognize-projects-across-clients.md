@@ -1,6 +1,6 @@
 # Recognize the same project across clients and accounts
 
-Switchin’ assigns a persistent local identity to each project so that opening the same workspace in another enabled client or account automatically selects the same project memory. Project instructions may differ between clients, and several tasks can share a directory. Resolve the project from the workspace and the task from the session or explicit handoff.
+Contextcrew assigns a persistent local identity to each project so that opening the same workspace in another enabled client or account automatically selects the same project memory. Project instructions may differ between clients, and several tasks can share a directory. Resolve the project from the workspace and the task from the session or explicit handoff.
 
 ## Acceptance scenario
 

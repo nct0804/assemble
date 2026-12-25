@@ -1,6 +1,6 @@
 # Design decisions
 
-These notes record why Contextcrew works the way it does. They were written as decisions were made, so some describe plans that are not built yet, and many use the app’s first name, Switchin’. For what the app does today, read the [guide](../guide.md).
+These notes record why Contextcrew works the way it does. They were written as decisions were made, so some describe plans that are not built yet. For what the app does today, read the [guide](../guide.md).
 
 | Decision | Status |
 | --- | --- |

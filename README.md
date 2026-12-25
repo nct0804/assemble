@@ -258,7 +258,7 @@ On this Mac, yes. Accounts of the same agent share the local conversations, and 
 <details>
 <summary><strong>Where are my sign-ins stored?</strong></summary>
 
-On your Mac. Contextcrew keeps the sign-in file of each saved Codex account in `~/Library/Application Support/Switchin/Profiles`, readable only by your macOS user. Each added Claude account has its own Claude Desktop folder there. Treat this folder like a password and do not share it.
+On your Mac. Contextcrew keeps the sign-in file of each saved Codex account in `~/Library/Application Support/Contextcrew/Profiles`, readable only by your macOS user. Each added Claude account has its own Claude Desktop folder there. Treat this folder like a password and do not share it.
 
 </details>
 
@@ -289,13 +289,6 @@ This early version is not notarized by Apple. Use the [one-line install](#instal
 <summary><strong>Does it work on Windows or Linux, or with other agents?</strong></summary>
 
 Not yet. Today Contextcrew supports Claude Code and Codex on macOS 14 or later. Windows and more agents, starting with OpenCode and Antigravity, are planned for later and have no date yet. See the [roadmap](#roadmap).
-
-</details>
-
-<details>
-<summary><strong>Why is there a folder named Switchin?</strong></summary>
-
-Switchin’ was the first name of Contextcrew. The data folder kept it so that existing accounts and links continue to work.
 
 </details>
 

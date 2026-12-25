@@ -24,12 +24,14 @@ struct TaskRecord: Codable, Identifiable, Equatable {
 }
 
 @MainActor final class TaskStore: ObservableObject {
-    nonisolated static let standardFile = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Switchin/tasks.json")
+    nonisolated static var standardFile: URL { Storage.folder.appendingPathComponent("tasks.json") }
     nonisolated static let unsentLifetime: TimeInterval = 90 * 86_400
     nonisolated static let markerPrefix = "End of excerpts. " + referencePrefix
-    // Both kinds of marker contain it, so a transcript can be searched for either at once.
-    nonisolated static let referencePrefix = "Switchin task reference: "
+    nonisolated static let referencePrefix = "Contextcrew" + referenceText
+    // Both kinds of marker contain it, under any name the app has had, so a transcript can be searched for all at once.
+    nonisolated static let referenceText = " task reference: "
+    // Short and at the start of a word, or a long unbroken text takes minutes to search.
+    nonisolated static let anyName = #"\b\w{1,20}"#
 
     // Every stored task, including handoffs that are still unsent. Use task(for:) to show a link.
     @Published private(set) var tasks: [TaskRecord] = []
@@ -62,10 +64,9 @@ struct TaskRecord: Codable, Identifiable, Equatable {
     nonisolated static func reference(_ id: UUID) -> String { referencePrefix + id.uuidString.lowercased() }
 
     nonisolated static func task(inMarker line: String) -> UUID? {
-        let prefix = line.hasPrefix(markerPrefix) ? markerPrefix : referencePrefix
-        guard line.hasPrefix(prefix), let id = UUID(uuidString: String(line.dropFirst(prefix.count))),
-              line == marker(id) || line == reference(id) else { return nil }
-        return id
+        let pattern = #"^(End of excerpts\. )?"# + anyName + referenceText + "[0-9a-f-]{36}$"
+        guard line.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        return UUID(uuidString: String(line.suffix(36)))
     }
 
     // Nil until a second session joins, so an unsent handoff never looks linked.

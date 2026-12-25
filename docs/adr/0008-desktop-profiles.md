@@ -1,10 +1,12 @@
 # Native desktop profiles
 
-For Codex, Add account starts the bundled app-server in a fresh CODEX_HOME. Switchin’ opens only the provider login URL in the default browser. The app-server owns the callback. Require the matching successful login ID and a readable email from a fresh process before saving the profile. Confirm that cancelling or timing out never creates a card and that the previous window stays open. Run `.build/DesktopTests --login-smoke` to validate URL generation with a disposable signed-out profile without opening the browser.
+For Codex, Add account starts the bundled app-server in a fresh CODEX_HOME. Contextcrew opens only the provider login URL in the default browser. The app-server owns the callback. Require the matching successful login ID and a readable email from a fresh process before saving the profile. Confirm that cancelling or timing out never creates a card and that the previous window stays open. Run `.build/DesktopTests --login-smoke` to validate URL generation with a disposable signed-out profile without opening the browser.
 
 For Claude, browser callbacks can reach an older running instance. Add account closes recognized Claude processes and waits for exit before launching the new profile. Unrecognized windows block sign-in. Require the pending instance to be the only running Claude process and verify its data folder, account and organization. On cancellation, timeout or duplicate identity, close the pending instance and reopen the previous account if no other instance is running. Verify the email and workspace in the destination before starting work.
 
-Claude uses a separate configuration directory and DesktopData directory for each additional account. Switchin’ matches the running app to its data folder. Browser callbacks and Keychain entries may still be shared.
+Profiles live in `~/Library/Application Support/Contextcrew/Profiles`. Versions before 0.1.3 used another folder. [Storage.swift](../../Storage.swift) moves it in one step at launch, unless a program has files open there or the new folder already exists, and corrects the full paths in each `config.toml`. If the move fails, the app keeps using the earlier folder.
+
+Claude uses a separate configuration directory and DesktopData directory for each additional account. Contextcrew matches the running app to its data folder. Browser callbacks and Keychain entries may still be shared.
 
 ## Claude Code workspace continuity
 
@@ -28,7 +30,7 @@ Recheck the installed build after updates. With two signed-in accounts, compare 
 
 Run sh build-macos.sh, then
 
-    swiftc -D TESTING -module-cache-path .build/modules Switchin.swift Desktop.swift Usage.swift ClaudeSync.swift ClaudeCodeUsage.swift Accounts.swift Sessions.swift SessionsView.swift SessionActivity.swift CompressedSessions.swift Tasks.swift DesktopTests.swift ActivityTests.swift TaskTests.swift CompressedTests.swift -o .build/DesktopTests
+    swiftc -D TESTING -module-cache-path .build/modules Contextcrew.swift Storage.swift Desktop.swift Usage.swift ClaudeSync.swift ClaudeCodeUsage.swift Accounts.swift Sessions.swift SessionsView.swift SessionActivity.swift CompressedSessions.swift Tasks.swift DesktopTests.swift StorageTests.swift ActivityTests.swift TaskTests.swift CompressedTests.swift -o .build/DesktopTests
     .build/DesktopTests
     .build/DesktopTests --live
 

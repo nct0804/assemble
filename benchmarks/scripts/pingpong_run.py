@@ -1,6 +1,6 @@
 # Ping-pong handoff chains (E16). Usage: python3 pingpong_run.py <A|B|C> <full|resume|import>
 # Expects next to it: `hand` built from Contextcrew's sources plus PingpongHand.swift (with @main removed from
-# Switchin.swift and transcriptMessages made internal), and `codexhome/`, a separate CODEX_HOME whose auth.json
+# Contextcrew.swift and transcriptMessages made internal), and `codexhome/`, a separate CODEX_HOME whose auth.json
 # links to the real one. Claude children run with every CLAUDE* variable removed so they are not marked as subprocesses.
 import json, os, subprocess, sys, time, glob, uuid
 P = os.path.dirname(os.path.abspath(__file__))

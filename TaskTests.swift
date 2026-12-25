@@ -458,7 +458,7 @@ enum TaskTests {
         precondition(b.handoffTask == old)
         let second = try prompt(b, to: .claude, task: task)
         precondition(!second.localizedCaseInsensitiveContains(old.uuidString))
-        for line in ["Continue this conversation", "Initial request:", "Recent messages:", "Switchin task"] {
+        for line in ["Continue this conversation", "Initial request:", "Recent messages:", "Contextcrew task"] {
             precondition(occurrences(line, in: second) == 1, line)
         }
         precondition(second.contains("Initial request:\nFix login for Zoë\n"), "The task's original request survives the chain.")
@@ -608,7 +608,7 @@ enum TaskTests {
         let fm = FileManager.default
         let work = try folder(root.appendingPathComponent("work"))
         let codex = Store(.codex, at: root), claude = Store(.claude, at: root)
-        let file = root.appendingPathComponent("state/Switchin/tasks.json")
+        let file = root.appendingPathComponent("state/Contextcrew/tasks.json")
         let store = TaskStore(file: file)
         precondition(store.tasks.isEmpty && store.problem == nil && !fm.fileExists(atPath: file.deletingLastPathComponent().path),
                      "Reading creates nothing.")
@@ -638,10 +638,10 @@ enum TaskTests {
             let task = try store.begin(from: a)
             let b = try claude.write([("user", TaskStore.marker(task.id))], cwd: work)
             store.reconcile(with: [b])
-            precondition(store.task(for: b)?.id == task.id, "Handoffs keep working until Switchin’ quits.")
+            precondition(store.task(for: b)?.id == task.id, "Handoffs keep working until Contextcrew quits.")
             try check(Data(contentsOf: damaged) == contents, "An unreadable file is left as it was.")
         }
-        // A newer Switchin’ upgrades the file while this one is running.
+        // A newer Contextcrew upgrades the file while this one is running.
         try future.write(to: file)
         _ = try store.begin(from: codex.write([("user", "Fourth")], cwd: work))
         try check(Data(contentsOf: file) == future && store.problem != nil)
@@ -649,7 +649,7 @@ enum TaskTests {
         // A folder that cannot be written does not block the handoff.
         let blocked = root.appendingPathComponent("blocked")
         try Data().write(to: blocked)
-        let unsaved = TaskStore(file: blocked.appendingPathComponent("Switchin/tasks.json"))
+        let unsaved = TaskStore(file: blocked.appendingPathComponent("Contextcrew/tasks.json"))
         try check(unsaved.begin(from: a).sessions.count == 1 && unsaved.problem != nil)
     }
 }

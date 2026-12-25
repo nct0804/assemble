@@ -14,7 +14,7 @@ struct HandoffContent {
 
 // Codex's own importer turns a Claude Code transcript into a Codex conversation. Passed this way, the excerpts are
 // earlier turns rather than one long message, so the agent waits for the user instead of acting on them at once.
-// Switchin’ writes a transcript of the excerpts to a private folder and asks Codex to import only that file.
+// Contextcrew writes a transcript of the excerpts to a private folder and asks Codex to import only that file.
 enum CodexImport {
     static let endMark = "<EXTERNAL SESSION IMPORTED>"
     static let summaryHeading = "[Summary Claude wrote when it compacted the conversation. It may be outdated, and later messages take precedence.]"

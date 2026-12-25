@@ -20,7 +20,7 @@ Contextcrew does not switch accounts by itself when a limit runs out, and does n
 - your versions of macOS, Contextcrew, Codex and Claude
 - whether it involves switching agents or switching accounts
 
-Issues are public. Leave out sign-in files, account emails, private conversations and anything from `~/Library/Application Support/Switchin`. Blur emails and titles in screenshots.
+Issues are public. Leave out sign-in files, account emails, private conversations and anything from `~/Library/Application Support/Contextcrew`. Blur emails and titles in screenshots.
 
 **Found a security problem?** Do not open an issue. [Report it privately](https://github.com/nct0804/contextcrew/security/advisories/new) instead, so that only the maintainer sees it. You need a GitHub account.
 
@@ -53,14 +53,14 @@ open .build/Contextcrew.app
 
 | To change | Look in |
 | --- | --- |
-| Menu bar, popover and settings | `Switchin.swift` |
+| Menu bar, popover and settings | `Contextcrew.swift` |
 | Accounts tab and saved accounts | `Accounts.swift`, `Desktop.swift` |
 | Usage and reset times | `Usage.swift`, `ClaudeSync.swift`, `ClaudeCodeUsage.swift` |
 | Finding and listing conversations | `Sessions.swift`, `SessionsView.swift`, `CompressedSessions.swift` |
 | Moving a conversation to the other agent | `Sessions.swift` (`HandoffPrompt`), `CodexImport.swift`, `ClaudeImport.swift` |
 | Links between conversations | `Tasks.swift` |
 
-The [design decisions](docs/adr/README.md) record why things work this way, and the [glossary](GLOSSARY.md) defines the words we use. Switchin’ was the first name of Contextcrew and remains in some file names.
+The [design decisions](docs/adr/README.md) record why things work this way, and the [glossary](GLOSSARY.md) defines the words we use.
 
 If you add a Swift file, also add it to the list in `build-macos.sh`. The tests pick up new files by themselves, the build does not.
 

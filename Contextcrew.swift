@@ -15,9 +15,7 @@ struct Profile: Codable {
     let client: Client
 
     var directory: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Switchin/Profiles")
-            .appendingPathComponent(id.uuidString)
+        Storage.folder.appendingPathComponent("Profiles").appendingPathComponent(id.uuidString)
     }
 }
 
@@ -823,6 +821,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
 @main
 struct Contextcrew {
     static func main() {
+        Storage.adoptEarlierData()
         let app = NSApplication.shared
         let delegate = MenuApp()
         app.delegate = delegate

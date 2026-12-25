@@ -34,7 +34,7 @@ Sessions connected by a handoff belong to the same task and show a link icon wit
 
 An account switch that needs to restart Codex or Claude asks first. Cancel if you need to finish or stop active work in that app.
 
-Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Contextcrew keeps the index in memory only. Links between sessions of one task are saved in `~/Library/Application Support/Switchin/tasks.json` as IDs, dates and the project path, without titles or messages. It leaves transcripts and provider-managed memory at their existing locations.
+Under **Settings → Memory and privacy**, turn off local discovery or hide conversation titles and previews. Contextcrew keeps the index in memory only. Links between sessions of one task are saved in `~/Library/Application Support/Contextcrew/tasks.json` as IDs, dates and the project path, without titles or messages. It leaves transcripts and provider-managed memory at their existing locations.
 
 ## Reading usage
 
@@ -50,7 +50,7 @@ Under **Settings → Memory and privacy**, turn off local discovery or hide conv
 
 ## Local data
 
-Cancel stops waiting and does not add a card. Pending or cancelled sign-in folders can remain on disk. Additional profiles live under `~/Library/Application Support/Switchin/Profiles/`. Masking only changes the display.
+Cancel stops waiting and does not add a card. Pending or cancelled sign-in folders can remain on disk. Additional profiles live under `~/Library/Application Support/Contextcrew/Profiles/`. Masking only changes the display.
 
 **Remove from Contextcrew** drops the profile from the list and clears its cached Claude readings. It leaves windows, files and sign-ins intact. Sign out in the client first if needed.
 
@@ -70,7 +70,7 @@ Either way, macOS may ask for Accessibility access again, because this version i
 
 ### Update a source installation
 
-1. Finish active work and quit Contextcrew from **Settings**. If your running build is named Switchin’, quit it there first.
+1. Finish active work and quit Contextcrew from **Settings**.
 2. In your existing checkout, run the commands below. If Git reports local changes or a branch conflict, preserve your work and resolve it before rebuilding.
 3. If prompted after rebuilding, approve the new build under **System Settings → Privacy & Security → Accessibility** for Claude sync.
 
@@ -81,7 +81,7 @@ sh install-macos.sh
 open /Applications/Contextcrew.app
 ```
 
-If you are updating from Switchin’, launch the installed Contextcrew app from Applications. Contextcrew uses the existing profiles, task links and preferences. For a first installation, follow [Install](../README.md#install).
+Contextcrew keeps your profiles, task links and preferences. Version 0.1.3 moves them to `~/Library/Application Support/Contextcrew` when it first opens. If Claude or Codex is using a saved profile at that moment, the move waits until the next time you open Contextcrew. If you signed in to Claude Code in an added Claude profile, you may need to sign in to Code there once more. For a first installation, follow [Install](../README.md#install).
 
 ### Remove the app and keep your profiles
 
@@ -95,16 +95,16 @@ Saved profiles, task links and preferences stay on your Mac for a future reinsta
 
 Quit Contextcrew and any Desktop windows opened under a Contextcrew profile first. Save anything you want to keep. This step removes saved profile sign-ins, app-managed data and task links.
 
-- In Finder, choose **Go → Go to Folder**, open `~/Library/Application Support/`, and move only the **Switchin** folder to Trash. This is the data folder used by Contextcrew.
-- In Terminal, clear the app’s settings with `defaults delete local.switchin.prototype`. If macOS says the domain does not exist, there are no settings to clear for that identifier.
-- Keep provider files such as `~/.codex` and `~/.claude/projects`. Claude profiles can link to the shared projects folder. Remove the Switchin folder itself without following a profile’s projects link.
+- In Finder, choose **Go → Go to Folder**, open `~/Library/Application Support/`, and move only the **Contextcrew** folder to Trash. This is the data folder used by Contextcrew.
+- In Terminal, clear the app’s settings with `defaults delete io.github.nct0804.contextcrew`. If macOS says the domain does not exist, there are no settings to clear for that identifier.
+- Keep provider files such as `~/.codex` and `~/.claude/projects`. Claude profiles can link to the shared projects folder. Remove the Contextcrew folder itself without following a profile’s projects link.
 - Codex retains the last selected login in its default configuration. To change it, sign in with the intended account directly in Codex.
 
 Apple’s Command Line Tools, Git, Codex and Claude are separate installs. Keep them if you use them elsewhere.
 
 ## Development
 
-The build uses `CONTEXTCREW_SIGN_IDENTITY` when set, with `SWITCHIN_SIGN_IDENTITY` supported for existing setups. It also picks the Apple Development identity automatically when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Switchin entry in **System Settings → Privacy & Security → Accessibility**. After a blocked **Open and sync**, Contextcrew shows the macOS prompt, checks for approval for five minutes and then finishes the sync by itself. After that, choose **Open and sync** again.
+The build uses `CONTEXTCREW_SIGN_IDENTITY` when set. It also picks the Apple Development identity automatically when exactly one is available. Otherwise a fresh local build uses ad hoc signing, which may require Accessibility approval again on each rebuild. Use the same identity across builds. If switching from ad hoc signing, use **Show app** to locate the running build and replace the old Contextcrew entry in **System Settings → Privacy & Security → Accessibility**. After a blocked **Open and sync**, Contextcrew shows the macOS prompt, checks for approval for five minutes and then finishes the sync by itself. After that, choose **Open and sync** again.
 
 After building, run the offline checks for usage and reset times, profile isolation, session discovery and resume routing, compressed Codex transcripts, turn detection and task linking. Live signed-in switching and handoff acceptance require manual checks with the desktop clients.
 

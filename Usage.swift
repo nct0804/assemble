@@ -234,7 +234,7 @@ final class CodexServer {
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak process] in
             if let process, process.isRunning { process.terminate() }
         }
-        _ = try request("initialize", params: ["clientInfo": ["name": "switchin", "version": "1"]])
+        _ = try request("initialize", params: ["clientInfo": ["name": "contextcrew", "version": "1"]])
         try send(["method": "initialized"])
     }
 
