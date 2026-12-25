@@ -3,17 +3,16 @@
 
 Covers both delivery methods: a prefilled prompt (first user message carries the
 task reference) and an imported conversation (first user message starts with
-"[Contextcrew imported", or "[Assemble imported" or "[Switchin imported" from builds
-under the earlier names). Prints one CSV row per conversation with sizes and token
+"[Contextcrew imported", or the same with the app's name before a rename). Prints one CSV row per conversation with sizes and token
 counts only, never message text.
 
 Usage: python3 -I handoff_threads.py > handoffs.csv
 """
-import csv, glob, json, os, sys
+import csv, glob, json, os, re, sys
 from datetime import datetime
 
 MARKER = "Switchin task reference"
-IMPORTED = ("[Contextcrew imported", "[Assemble imported", "[Switchin imported")
+IMPORTED = re.compile(r"\s*\[\w+ imported excerpts of ")
 
 
 def text_of(payload):
@@ -38,7 +37,7 @@ def summarize(path):
             row["model"] = row["model"] or payload.get("model")
         if row["method"] is None and kind == "message" and payload.get("role") == "user":
             text = text_of(payload)
-            if text.lstrip().startswith(IMPORTED):
+            if IMPORTED.match(text):
                 row["method"], row["started"] = "import", record.get("timestamp")
             elif MARKER in text:
                 row["method"], row["chars"], row["started"] = "prompt", len(text), record.get("timestamp")

@@ -3,13 +3,13 @@ set -eu
 cd "$(dirname "$0")"
 app=".build/Contextcrew.app"
 # Keep the designated requirement stable across local rebuilds when possible.
-identity=${CONTEXTCREW_SIGN_IDENTITY:-${ASSEMBLE_SIGN_IDENTITY:-${SWITCHIN_SIGN_IDENTITY:-}}}
+identity=${CONTEXTCREW_SIGN_IDENTITY:-${SWITCHIN_SIGN_IDENTITY:-}}
 if [ -z "$identity" ]; then
     candidates=$(security find-identity -v -p codesigning | awk '/"Apple Development:/ {print $2}')
     identity=$(printf '%s\n' "$candidates" | awk 'NF {id=$1; n++} END {if(n==1) print id}')
     if [ -z "$identity" ]; then
         # Builds from before the app was renamed count too.
-        for existing in "$app" .build/Assemble.app .build/Switchin.app; do
+        for existing in "$app" .build/Switchin.app; do
             if codesign -dv "$existing" 2>&1 | grep -q '^Authority='; then
                 echo "Set CONTEXTCREW_SIGN_IDENTITY to preserve the existing signing identity." >&2
                 exit 1

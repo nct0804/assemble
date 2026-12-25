@@ -4,7 +4,7 @@ enum ImportTests {
     @MainActor static func run(at root: URL) throws {
         try writesTranscripts(at: root.appendingPathComponent("transcript"))
         try handsImportsOn(at: root.appendingPathComponent("onward"))
-        try handsAssembleImportsOn(at: root.appendingPathComponent("assemble"))
+        try handsRenamedImportsOn(at: root.appendingPathComponent("renamed"))
         try readsImporterReplies()
         try namesRenamedConversations(at: root.appendingPathComponent("renamed"))
         try waitsForTheNextRequest()
@@ -109,11 +109,11 @@ enum ImportTests {
         }
     }
 
-    // Conversations imported while the app was called Assemble keep its note.
-    private static func handsAssembleImportsOn(at root: URL) throws {
+    // Conversations imported before a rename keep a note with the earlier name.
+    private static func handsRenamedImportsOn(at root: URL) throws {
         let work = root.appendingPathComponent("work"), task = UUID()
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-        let opening = "[Assemble imported excerpts of the Claude Code session “Fix login”. Tool calls and their output were not imported, and […] marks text or messages that were left out. Before acting on files, inspect the current files and existing edits.]\n\nFix the login form\n\n" + TaskStore.reference(task)
+        let opening = "[Switchin imported excerpts of the Claude Code session “Fix login”. Tool calls and their output were not imported, and […] marks text or messages that were left out. Before acting on files, inspect the current files and existing edits.]\n\nFix the login form\n\n" + TaskStore.reference(task)
         for client in [Client.codex, .claude] {
             let id = UUID(), home = SessionHome(client: client, directory: root.appendingPathComponent(client.rawValue), label: "Test")
             func turn(_ role: String, _ text: String) -> [String:Any] {

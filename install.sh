@@ -12,18 +12,14 @@ ours() {
         [ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist" 2>/dev/null || true)" = "local.switchin.prototype" ]
 }
 
-# Until the new app has left the stage, the previous ones go back where they were.
+# Until the new app has left the stage, the previous one goes back where it was.
 finish() {
-    kept=""
-    if [ -d "$stage/Contextcrew.app" ]; then
-        for previous in "$stage"/Previous/*.app; do
-            if [ -d "$previous" ] && ! mv "$previous" "$applications/"; then
-                kept=1
-                echo "The previous app is at $previous." >&2
-            fi
-        done
+    previous="$stage/Previous/Contextcrew.app"
+    if [ -d "$stage/Contextcrew.app" ] && [ -d "$previous" ] && ! mv "$previous" "$applications/"; then
+        echo "The previous app is at $previous." >&2
+    else
+        rm -rf "$stage"
     fi
-    [ -n "$kept" ] || rm -rf "$stage"
 }
 
 # In a function, so an interrupted download of this script runs nothing.
@@ -35,19 +31,12 @@ main() {
     [ "$(/usr/bin/sw_vers -productVersion | cut -d. -f1)" -ge 14 ] || fail "Contextcrew needs macOS 14 or later."
     [ -w "$applications" ] || applications="$HOME/Applications"
     app="$applications/Contextcrew.app"
-    # The app's name before Contextcrew.
-    former="$applications/Assemble.app"
 
     if [ -L "$app" ] || { [ -e "$app" ] && ! ours "$app"; }; then
         fail "An unrelated item already exists at $app."
     fi
     if /usr/bin/pgrep -f "^$app/Contents/MacOS/Contextcrew" >/dev/null; then
         fail "Contextcrew is running. Quit it from Settings, then run this again."
-    fi
-    if ! ours "$former"; then
-        former=""
-    elif /usr/bin/pgrep -f "^$former/Contents/MacOS/Assemble" >/dev/null; then
-        fail "Assemble, the previous version of Contextcrew, is running. Quit it from Settings, then run this again."
     fi
 
     mkdir -p "$applications"
@@ -65,11 +54,9 @@ main() {
     /usr/bin/ditto -x -k "$stage/Contextcrew.zip" "$stage"
     /usr/bin/codesign --verify --strict "$stage/Contextcrew.app" || fail "The app is damaged. Nothing was changed."
 
-    for previous in "$app" "$former"; do
-        if [ -d "$previous" ]; then
-            mv "$previous" "$stage/Previous/" || fail "Contextcrew could not be installed."
-        fi
-    done
+    if [ -d "$app" ]; then
+        mv "$app" "$stage/Previous/" || fail "Contextcrew could not be installed."
+    fi
     mv "$stage/Contextcrew.app" "$applications/" || fail "Contextcrew could not be installed."
 
     echo "Installed $app"
