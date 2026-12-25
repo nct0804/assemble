@@ -11,7 +11,7 @@ Usage: python3 -I handoff_threads.py > handoffs.csv
 import csv, glob, json, os, re, sys
 from datetime import datetime
 
-MARKER = "Switchin task reference"
+MARKER = " task reference: "
 IMPORTED = re.compile(r"\s*\[\w+ imported excerpts of ")
 
 

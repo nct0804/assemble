@@ -51,7 +51,7 @@ enum ImportTests {
         check(Array(texts[2...]) == ["Fixed half", "Go on", "Done"])
         check(written.last?["type"] as? String == "custom-title" && written.last?["customTitle"] as? String == "Fix login flow (from Claude)")
         check(written.last?["sessionId"] as? String == id.uuidString.lowercased())
-        // Codex does not name imported conversations, so Switchin’ names them after the import.
+        // Codex does not name imported conversations, so Contextcrew names them after the import.
         check(CodexImport.title(sample) == "Fix login flow (from Claude)")
 
         // Without a title or request, the first message names the conversation.
@@ -113,7 +113,7 @@ enum ImportTests {
     private static func handsRenamedImportsOn(at root: URL) throws {
         let work = root.appendingPathComponent("work"), task = UUID()
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-        let opening = "[Switchin imported excerpts of the Claude Code session “Fix login”. Tool calls and their output were not imported, and […] marks text or messages that were left out. Before acting on files, inspect the current files and existing edits.]\n\nFix the login form\n\n" + TaskStore.reference(task)
+        let opening = "[Earlier imported excerpts of the Claude Code session “Fix login”. Tool calls and their output were not imported, and […] marks text or messages that were left out. Before acting on files, inspect the current files and existing edits.]\n\nFix the login form\n\n" + TaskStore.reference(task)
         for client in [Client.codex, .claude] {
             let id = UUID(), home = SessionHome(client: client, directory: root.appendingPathComponent(client.rawValue), label: "Test")
             func turn(_ role: String, _ text: String) -> [String:Any] {

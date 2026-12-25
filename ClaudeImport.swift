@@ -1,7 +1,7 @@
 import Foundation
 
 // Claude Desktop opens any session Claude Code has stored. Claude Code can continue a conversation from a file, so
-// Switchin’ gives it the excerpts as earlier turns and has it store them under a new ID. Naming the session is a
+// Contextcrew gives it the excerpts as earlier turns and has it store them under a new ID. Naming the session is a
 // command Claude Code runs itself, so no model is called and nothing is sent.
 enum ClaudeImport {
     static func link(_ id: UUID) -> URL {

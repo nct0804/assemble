@@ -98,7 +98,7 @@ struct CodexSwitch {
     // working login or overwrite a concurrent refresh observed before rename.
     private func replace(_ previous: Data?, with data: Data, in directory: URL) throws {
         let file = directory.appendingPathComponent("auth.json")
-        let temporary = directory.appendingPathComponent(".switchin-" + UUID().uuidString)
+        let temporary = directory.appendingPathComponent(".contextcrew-" + UUID().uuidString)
         let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw DesktopFailure("Couldn’t stage the Codex sign-in.") }
         defer { unlink(temporary.path) }

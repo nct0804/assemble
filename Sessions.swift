@@ -82,7 +82,7 @@ struct LocalSession: Identifiable {
     }
 
     // Claude and Codex each make a folder for a chat started without one. Those sessions are listed together.
-    static let noProject = URL(string: "switchin:no-project")!
+    static let noProject = URL(string: "contextcrew:no-project")!
     private static let madeFolders = [
         #"/Claude/scratch-workspaces/[^/]+/[^/]+/scratch-[^/]+$"#,
         #"/Documents/Codex/\d{4}-\d{2}-\d{2}/[^/]+$"#
@@ -195,7 +195,7 @@ struct LocalSession: Identifiable {
               let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
             throw DesktopFailure("Install the \(home.client == .codex ? "Codex" : "Claude Code") CLI to continue in Terminal.")
         }
-        let script = fm.temporaryDirectory.appendingPathComponent("Switchin-\(UUID().uuidString).command")
+        let script = fm.temporaryDirectory.appendingPathComponent("Contextcrew-\(UUID().uuidString).command")
         let fd = open(script.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o700)
         guard fd >= 0 else { throw DesktopFailure("Couldn’t prepare the Terminal command.") }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -215,7 +215,7 @@ struct LocalSession: Identifiable {
     }
 }
 
-// The text Switchin’ writes into a new session, and how to read it back when that session is handed on.
+// The text Contextcrew writes into a new session, and how to read it back when that session is handed on.
 struct HandoffPrompt {
     private static let cutMark = " […]"
     // On its own line: messages were left out here.
@@ -423,7 +423,7 @@ struct HandoffPrompt {
         let after = end < lines.endIndex ? lines[(end + 1)...] : []
         guard let first = lines[start..<end].firstIndex(of: Self.requestHeading),
               let second = lines[first..<end].firstIndex(of: Self.messagesHeading) else {
-            // The user removed a heading, so keep their version without the parts Switchin’ wrote.
+            // The user removed a heading, so keep their version without the parts Contextcrew wrote.
             let fixed = Set(Self.introduction + [Self.summaryNote] + Self.earlierIntroduction + [Self.requestHeading, Self.messagesHeading])
             request = nil
             messages = []
@@ -452,7 +452,7 @@ struct HandoffPrompt {
 
     static func withoutMarkers(_ text: String) -> String {
         text.replacingOccurrences(of: "(" + NSRegularExpression.escapedPattern(for: "End of excerpts. ") + ")?"
-                                  + NSRegularExpression.escapedPattern(for: TaskStore.referencePrefix) + "[0-9a-f-]{36}",
+                                  + TaskStore.anyName + NSRegularExpression.escapedPattern(for: TaskStore.referenceText) + "[0-9a-f-]{36}",
                                   with: "", options: [.regularExpression, .caseInsensitive])
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -793,7 +793,7 @@ enum SessionDiscovery {
 
     // Almost no transcript contains the marker, so check the bytes before decoding any record.
     private static func handoffTask(in data: Data, lines: [Data], client: Client, id: UUID) -> UUID? {
-        let marker = Array(TaskStore.referencePrefix.utf8)
+        let marker = Array(TaskStore.referenceText.utf8)
         let found = data.withUnsafeBytes { memmem($0.baseAddress!, $0.count, marker, marker.count) != nil }
         guard found else { return nil }
         for line in lines {

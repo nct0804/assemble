@@ -4,7 +4,7 @@
 
 [Codex Account Switcher](https://github.com/liuzhao1225/codex-account-switcher) keeps one active Codex home. Its saved account folders supply sign-ins. It launches Desktop normally, so the existing local project database, session files and Desktop settings stay together. This explains why the approach can preserve the sidebar without translating project IDs. Account-specific visibility rules and cloud history still belong to Codex.
 
-Before the shared-workspace change, Switchin’ launched secondary accounts with their own Codex home and Electron data. [Desktop.swift](../Desktop.swift) shared the app-server database and sessions, then reconciled selected sidebar records. [Switchin.swift](../Switchin.swift) inferred the active account from the process’s open folder. That identifies the profile but cannot detect a different sign-in inside it. The previous database checks established that sidebar records could be copied. They did not establish that Desktop rendered those projects.
+Before the shared-workspace change, Contextcrew launched secondary accounts with their own Codex home and Electron data. [Desktop.swift](../Desktop.swift) shared the app-server database and sessions, then reconciled selected sidebar records. [Contextcrew.swift](../Contextcrew.swift) inferred the active account from the process’s open folder. That identifies the profile but cannot detect a different sign-in inside it. The previous database checks established that sidebar records could be copied. They did not establish that Desktop rendered those projects.
 
 ## Source evidence
 
@@ -17,7 +17,7 @@ The installed bundle reports 0.2.5. The corresponding upstream [tag](https://git
 | How is identity checked? | [CodexClient](https://github.com/liuzhao1225/codex-account-switcher/blob/v0.2.5/Sources/SwitcherCore/CodexClient.swift#L1421-L1426) requests identity from a Codex session. [Models](https://github.com/liuzhao1225/codex-account-switcher/blob/v0.2.5/Sources/SwitcherCore/Models.swift#L293-L307) checks account IDs and available emails. Email alone cannot match a known workspace ID. |
 | What happens on failure? | [SwitchService](https://github.com/liuzhao1225/codex-account-switcher/blob/v0.2.5/Sources/SwitcherCore/SwitchService.swift#L27-L126) attempts restoration on verification or registry failure. A failed relaunch leaves the verified target active and reports the launch error separately. |
 
-## Recommendation for Switchin’
+## Recommendation for Contextcrew
 
 Adopt a single stable Desktop workspace and verify the actual account before showing Active. Keep Claude independent. Preserve the old profiles until a signed-in round trip succeeds. Avoid further direct writes to undocumented sidebar tables once the shared workspace has been validated.
 

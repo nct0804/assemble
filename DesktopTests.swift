@@ -79,7 +79,7 @@ struct DesktopTests {
     }
 
     static func verifySavedAccounts() throws {
-        let store = UserDefaults(suiteName: "local.switchin.prototype")!
+        let store = UserDefaults(suiteName: Storage.identifier)!
         let profiles = try JSONDecoder().decode([Profile].self, from: store.data(forKey: "profiles") ?? Data("[]".utf8))
         let homes = [CodexSwitch.standard] + profiles.filter { $0.client == .codex }.map(\.directory)
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Client.codex.bundleID) else { exit(2) }
@@ -236,10 +236,11 @@ struct DesktopTests {
     }
 
     static func main() {
-        let root = URL(fileURLWithPath: "/private/tmp/Switchin test " + UUID().uuidString)
+        let root = URL(fileURLWithPath: "/private/tmp/Contextcrew test " + UUID().uuidString)
         try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: false,
                                                  attributes: [.posixPermissions: 0o700])
         let now = Date(timeIntervalSince1970: 10000)
+        try! StorageTests.run(at: root.appendingPathComponent("storage"))
         try! testSessionDiscovery(at: root.appendingPathComponent("session-discovery"))
         try! MainActor.assumeIsolated {
             try ActivityTests.run(at: root.appendingPathComponent("activity"))

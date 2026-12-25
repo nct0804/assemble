@@ -12,4 +12,4 @@ When a user continues a task in a new chat, carry its existing project associati
 
 Claude Desktop Chat recovered a conversation-only acceptance tag and proposed a fix from an interrupted Codex task. The experiment used a checkpoint attachment and a separate local step to apply the fix. All six tests passed on a copy. Automatic delivery into Chat and direct editing through Claude Code remain unverified.
 
-The Switchin’ app itself currently covers local sessions only. See [List only local sessions the user worked in](0010-list-local-main-sessions.md).
+The Contextcrew app itself currently covers local sessions only. See [List only local sessions the user worked in](0010-list-local-main-sessions.md).

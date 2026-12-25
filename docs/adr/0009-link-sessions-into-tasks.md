@@ -1,8 +1,8 @@
 # Link sessions into tasks through the handoff itself
 
-A handoff opens the destination through a deep link, and the client never reports which session it created. Switchin’ therefore puts the task’s random identifier in the handoff. When a later scan finds a session whose first user message carries a known identifier, that session joins the task. This works after a restart, when the draft is sent much later, and when the user rewrites the text around the marker.
+A handoff opens the destination through a deep link, and the client never reports which session it created. Contextcrew therefore puts the task’s random identifier in the handoff. When a later scan finds a session whose first user message carries a known identifier, that session joins the task. This works after a restart, when the draft is sent much later, and when the user rewrites the text around the marker.
 
-The marker is one line that closes the quoted excerpts: `End of excerpts. Switchin task reference: <UUID>`. It states where the prior conversation ends, asks nothing of the receiving agent, and contains no path, email or account data. Claude Desktop cuts a prompt at 14,336 UTF-16 units, so each excerpt is bounded to keep the closing line.
+The marker is one line that closes the quoted excerpts: `End of excerpts. Contextcrew task reference: <UUID>`. It states where the prior conversation ends, asks nothing of the receiving agent, and contains no path, email or account data. Claude Desktop cuts a prompt at 14,336 UTF-16 units, so each excerpt is bounded to keep the closing line.
 
 Link a session only when all of these hold:
 
@@ -20,23 +20,23 @@ Claude stores more than the user's own words as user messages: notifications, it
 
 When Claude has compacted a conversation, its latest summary is passed on where it was written, because it records decisions, files, failed attempts and open work that the excerpts miss. It uses up to 6,000 units and at most two thirds of the room that is left. The sections that repeat messages, hold general knowledge or suggest a next step are skipped, and short sections stay whole. The prompt says that the summary may be outdated and that later messages take precedence. Codex encrypts its summaries, so they cannot be used. The question Claude Desktop shows in a box at the end of a turn is added to the reply, and choices made in a question dialog count as requests.
 
-Removing a worktree can leave ignored files behind. If the project uses Git and the worktree no longer has a `.git`, the new session starts in the project’s main folder, or in an outer worktree that still exists. The prompt then says that the worktree was removed, names the branch Claude last recorded there, and asks the agent to find that branch before editing and not to switch branches over uncommitted changes. Switchin’ does not switch branches itself. The session can still be opened in its own client. A worktree whose folder is gone entirely stays unavailable.
+Removing a worktree can leave ignored files behind. If the project uses Git and the worktree no longer has a `.git`, the new session starts in the project’s main folder, or in an outer worktree that still exists. The prompt then says that the worktree was removed, names the branch Claude last recorded there, and asks the agent to find that branch before editing and not to switch branches over uncommitted changes. Contextcrew does not switch branches itself. The session can still be opened in its own client. A worktree whose folder is gone entirely stays unavailable.
 
 ## Storage
 
-Tasks are saved in `~/Library/Application Support/Switchin/tasks.json`, in a private folder and file, replaced atomically. The file holds a format version, task and session identifiers, the client, the project folder and dates. It never holds titles or conversation text. Any format change must raise the version.
+Tasks are saved in `~/Library/Application Support/Contextcrew/tasks.json`, in a private folder and file, replaced atomically. The file holds a format version, task and session identifiers, the client, the project folder and dates. It never holds titles or conversation text. Any format change must raise the version.
 
-Read the file again before each change so that two running copies of Switchin’ do not erase each other’s tasks. Leave a damaged file or one from another version untouched. Links then last until Switchin’ quits, and a storage problem never blocks a handoff.
+Read the file again before each change so that two running copies of Contextcrew do not erase each other’s tasks. Leave a damaged file or one from another version untouched. Links then last until Contextcrew quits, and a storage problem never blocks a handoff.
 
 ## Consequences
 
 Linking needs no access to either client’s private state, and adds about 2% to a scan because transcripts are searched for the marker before any extra decoding. A session appears in its task at the next scan rather than immediately. If the user deletes the marker line, the session works normally but stays separate. Pasting a complete handoff into a new session of the same project links that session too.
 
-Switchin’ records membership, not which session each one came from. That is enough to find the latest session, but not to draw a branch history.
+Contextcrew records membership, not which session each one came from. That is enough to find the latest session, but not to draw a branch history.
 
 ## Acceptance scenario
 
-Hand a Claude session in a worktree to Codex, quit Switchin’, edit the draft and send it. After reopening Switchin’, both sessions belong to one task. Hand the Codex session back to Claude and verify that the new prompt contains the original request once, with no nested instructions or earlier marker, and that all three sessions share the task. Repeat with an unsent draft, a different project and a quoted marker, and verify that nothing is linked.
+Hand a Claude session in a worktree to Codex, quit Contextcrew, edit the draft and send it. After reopening Contextcrew, both sessions belong to one task. Hand the Codex session back to Claude and verify that the new prompt contains the original request once, with no nested instructions or earlier marker, and that all three sessions share the task. Repeat with an unsent draft, a different project and a quoted marker, and verify that nothing is linked.
 
 ## Deferred
 

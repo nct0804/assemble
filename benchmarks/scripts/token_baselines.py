@@ -11,7 +11,7 @@ Usage: python3 -I token_baselines.py [--pause-hours 3] [--json]
 """
 import argparse, datetime as dt, glob, json, os, statistics as st
 
-MARKER = "Switchin task reference"  # line Contextcrew appends to every handoff
+MARKER = " task reference: "  # line Contextcrew appends to every handoff
 
 
 def when(stamp):
