@@ -305,7 +305,7 @@ struct ClientLogo: View {
 struct Meters: View {
     let usage: Usage
     let now: Date
-    @AppStorage("showRemaining") private var remaining = true
+    @AppStorage("showRemaining") private var remaining = false
     @AppStorage("showPercentages") private var percentages = true
     @AppStorage("showClock") private var showClock = true
 
@@ -362,8 +362,8 @@ struct AccountsView: View {
     @AppStorage("provider") private var client: Client = .codex
     @AppStorage("maskEmails") private var mask = false
     @AppStorage("refreshMinutes") private var minutes = 5
-    // Bars read like a battery by default: fuller means more left.
-    @AppStorage("showRemaining") private var remaining = true
+    // Matches Codex and Claude by default: 100% means the limit is reached.
+    @AppStorage("showRemaining") private var remaining = false
     @AppStorage("showPercentages") private var percentages = true
     @AppStorage("showClock") private var showClock = true
     @State private var section = Section.accounts
@@ -737,8 +737,9 @@ struct AccountsView: View {
                     }.labelsHidden().buttonStyle(.borderless).fixedSize().padding(.trailing, -6)
                 }.settingRow()
                 separator
-                option("Remind me when usage is low",
-                       detail: "Notify when either average falls to \(LowUsageReminder.threshold)% remaining or less in Codex or Claude.",
+                option("Remind me when allowance is low",
+                       detail: "Notify when either average " + (remaining ? "falls to \(LowUsageReminder.threshold)% remaining or less"
+                           : "reaches \(100 - LowUsageReminder.threshold)% used or more") + " in Codex or Claude.",
                        error: owner.usageReminderError,
                        isOn: Binding(get: { owner.usageRemindersEnabled }, set: { owner.setUsageReminders($0) }))
                     .disabled(owner.requestingNotificationPermission)

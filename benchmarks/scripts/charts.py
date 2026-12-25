@@ -138,8 +138,8 @@ def sessions(f):
 def accounts(f):
     scale = screenshot(f, "dashboard", 500, 499, 405)
     callouts(f, scale, 500, [
-        (119, "Both agents at a glance", ["What is left of the 5-hour and weekly", "limits, before you start a long task."]),
-        (201, "Know when it resets", ["What is left and when it refills, for each", "account, with a warning when it runs low."]),
+        (119, "Both agents at a glance", ["What is used of the 5-hour and weekly", "limits, before you start a long task."]),
+        (201, "Know when it resets", ["What is used and when it refills, for each", "account, with a warning when it runs low."]),
         (284, "Keep several accounts", ["Switch without signing out and in again."])], right=False)
     f.save("accounts", png=True)
 

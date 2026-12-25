@@ -270,8 +270,11 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
                 }
                 guard !notified.contains(id) else { continue }
                 let content = UNMutableNotificationContent()
-                content.title = "\(client.title) usage is low"
-                content.body = "\(window.title) allowance averages \(Int(remaining.rounded()))% remaining."
+                content.title = "\(client.title) allowance is low"
+                // Same direction as the bars, which show used allowance unless the setting is on.
+                let showRemaining = defaults.bool(forKey: "showRemaining")
+                let percent = Int((showRemaining ? remaining : 100 - remaining).rounded())
+                content.body = "\(window.title) allowance averages \(percent)% \(showRemaining ? "remaining" : "used")."
                 do {
                     try await center.add(UNNotificationRequest(identifier: "low-usage.\(id)", content: content, trigger: nil))
                     notified.insert(id)

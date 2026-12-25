@@ -78,14 +78,14 @@ Conversations you hand over stay linked, numbered from the original to the lates
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/accounts-dark.png">
-  <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data. Codex and Claude each show the average left of the 5-hour and weekly limits. Two saved Codex accounts show their plan, what is left, when it resets, how long the plan is valid and how many resets are left.">
+  <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data. Codex and Claude each show the average used of the 5-hour and weekly limits. Two saved Codex accounts show their plan, what is used, when it resets, how long the plan is valid and how many resets are left.">
 </picture>
 
 1. **Add each account once.** You sign in on the provider’s own page. Contextcrew never sees your password.
 2. **Click the account you want.** Contextcrew asks before it restarts Codex or Claude. For Codex, it also checks the new sign-in and restores the previous one if the check fails.
 3. **Open the same conversation.** Your accounts share the local Codex and Claude Code conversations on your Mac, so nothing is copied or summarized.
 
-Each account shows what is left of its 5-hour and weekly limits and when they reset. Bars turn orange and then red as usage runs low, and Contextcrew can remind you. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
+Each account shows how much of its 5-hour and weekly limits is used and when they reset. At 100%, the limit is reached. Bars turn orange and then red as you get close, and Contextcrew can remind you. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/relay-dark.svg">
