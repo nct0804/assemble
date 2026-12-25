@@ -324,7 +324,8 @@ Assemble is made by one person, and you can help without writing code. These wou
 - **Try it with two Claude accounts.** This is the biggest gap in our testing. [Tell us](https://github.com/nct0804/assemble/issues/new) whether your Claude Code conversations were still there after switching, and which macOS and Claude versions you use.
 - **Report a handoff that missed something.** Say which direction it went, roughly how long the conversation was, and what the next agent did not know.
 - **Measure it on your Mac.** The [benchmark scripts](benchmarks/README.md#reproduce-on-your-own-sessions) only read your sessions and print totals, never message text. Our numbers come from one Mac, so a second one tells us a lot.
-- **Fix a bug or improve the guide.** [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and send a change.
+- **[Add a translation](CONTRIBUTING.md#add-a-translation)** of the README or the guide.
+- **[Contribute code](CONTRIBUTING.md#contribute-code)**, or fix something in the guide. Not every pull request will be accepted, so for anything larger, first open a draft that only describes your idea. You will hear whether it fits before you do the work.
 
 Issues are public. Please leave out sign-in files, account emails and private conversations.
 
