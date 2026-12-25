@@ -1,7 +1,7 @@
 run,date,condition,handoff_prompt_chars,full_notes_file,pointer_wording,input_tokens,cached_input_tokens,output_tokens,reasoning_output_tokens,extra_input_vs_base,tool_calls,correct,questions,grading_note
 Z,2026-12-17,"baseline: 'Reply with OK.' with user config",0,no,none,24968,11776,6,0,0,0,,,Fixed cost of one Codex turn with the user's MCP servers and skills loaded
 Z2,2026-12-17,"baseline: 'Reply with OK.' with --ignore-user-config",0,no,none,20614,11392,5,0,-4354,0,,,User config (connectors and skills) adds about 4.4k tokens per turn
-A,2026-12-17,Assemble prompt at the 14k-character budget,13742,no,none,28666,11776,141,0,3698,0,6,6,All six answers match the source conversation
+A,2026-12-17,Contextcrew prompt at the 14k-character budget,13742,no,none,28666,11776,141,0,3698,0,6,6,All six answers match the source conversation
 B,2026-12-17,Prompt cut to a 6k-character budget,5854,no,none,26620,23552,91,0,1652,0,3,6,Q1 Q2 Q5 answered unknown: the facts were cut
 B2,2026-12-17,6k prompt + strong pointer to the full notes,5854,yes,strong,26664,11776,111,29,1696,0,3,6,Did not open the notes file despite the pointer
 C,2026-12-17,3.5k prompt + weak pointer to the full notes,3403,yes,weak,26022,11776,78,29,1054,0,1,6,Did not open the notes file; five answers unknown

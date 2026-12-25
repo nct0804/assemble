@@ -612,8 +612,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
     private let defaults = UserDefaults.standard
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // The app’s former name. macOS keeps the icon’s position under it, so changing it would lose the position.
-        item.autosaveName = "Assemble"
+        item.autosaveName = "Contextcrew"
         if let button = item.button {
             button.toolTip = "Contextcrew"
             button.setAccessibilityLabel("Contextcrew")

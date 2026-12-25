@@ -1,7 +1,5 @@
 # Contextcrew user and developer guide
 
-Contextcrew was called Assemble until version 0.1.1. Your saved accounts and linked sessions carry over, because they are stored in the same place.
-
 ## Add and switch accounts
 
 1. Click the **Contextcrew** menu bar icon, then select **Codex** or **Claude**. If the notch or a crowded menu bar hides the icon, press **Control–Shift–Command–A** or reopen `Contextcrew.app` in Finder to show the same popover. To keep the icon within reach, hold **Command** and drag it toward the clock. If the icon is completely hidden, move a visible item left first to free a slot. **Active** marks the most recently focused running instance for each provider, or its only running instance, when its data folder uniquely matches a listed account.
@@ -66,15 +64,13 @@ Quit Contextcrew from **Settings**, then run this line in Terminal:
 curl -fsSL https://raw.githubusercontent.com/nct0804/contextcrew/main/install.sh | sh
 ```
 
-If you still have **Assemble**, quit it before you run the line. The installer replaces it with Contextcrew.
+To update by hand instead, download the new version from [Releases](https://github.com/nct0804/contextcrew/releases), replace **Contextcrew** in **Applications**, and allow it again under **System Settings → Privacy & Security**.
 
-To update by hand instead, download the new version from [Releases](https://github.com/nct0804/contextcrew/releases), replace **Contextcrew** in **Applications**, and allow it again under **System Settings → Privacy & Security**. If you still have **Assemble** there, quit it and delete it yourself, because dragging does not replace it.
-
-Either way, macOS may ask for Accessibility access again, because this version is not signed with an Apple Developer ID. If Contextcrew, or its old name Assemble, is already on in the list but **Open and sync** still asks, remove it there and choose **Open and sync** again.
+Either way, macOS may ask for Accessibility access again, because this version is not signed with an Apple Developer ID. If Contextcrew is already on in the list but **Open and sync** still asks, remove it there and choose **Open and sync** again.
 
 ### Update a source installation
 
-1. Finish active work and quit Contextcrew from **Settings**. If your running build is named Assemble or Switchin’, quit it there first.
+1. Finish active work and quit Contextcrew from **Settings**. If your running build is named Switchin’, quit it there first.
 2. In your existing checkout, run the commands below. If Git reports local changes or a branch conflict, preserve your work and resolve it before rebuilding.
 3. If prompted after rebuilding, approve the new build under **System Settings → Privacy & Security → Accessibility** for Claude sync.
 
@@ -85,7 +81,7 @@ sh install-macos.sh
 open /Applications/Contextcrew.app
 ```
 
-If you are updating from Assemble or Switchin’, launch the installed Contextcrew app from Applications. Contextcrew uses the existing profiles, task links and preferences. For a first installation, follow [Install](../README.md#install).
+If you are updating from Switchin’, launch the installed Contextcrew app from Applications. Contextcrew uses the existing profiles, task links and preferences. For a first installation, follow [Install](../README.md#install).
 
 ### Remove the app and keep your profiles
 

@@ -8,7 +8,7 @@ Cached scan,1.87,seconds,214 sessions,2026-12-16,release,
 Read a whole 62 MB Claude transcript for a handoff,1.1,seconds,1 file,2026-12-16,debug,0.85 s after later changes
 Codex importer (isolated home),0.1,seconds,1 import,2026-12-17,n/a,
 Codex importer (real ~/.codex),0.2,seconds,1 import,2026-12-21,n/a,
-Assemble import end to end,0.13,seconds,1 import,2026-12-21,debug,Temporary home folder removed afterwards
+Contextcrew import end to end,0.13,seconds,1 import,2026-12-21,debug,Temporary home folder removed afterwards
 CPU with the Sessions tab open (before),17.45,percent of one core,24 s,2026-12-23,debug,Commit 0957771; an endless icon animation redrew the window
 CPU with the Sessions tab open (after),0.16,percent of one core,24 s,2026-12-23,release,Animation removed; unchanged transcripts are not read again
 CPU with the window closed (before),19.12,percent of one core,32 s,2026-12-23,debug,The hidden window kept animating and rescanning every 30 seconds

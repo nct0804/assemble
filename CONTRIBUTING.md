@@ -60,7 +60,7 @@ open .build/Contextcrew.app
 | Moving a conversation to the other agent | `Sessions.swift` (`HandoffPrompt`), `CodexImport.swift`, `ClaudeImport.swift` |
 | Links between conversations | `Tasks.swift` |
 
-The [design decisions](docs/adr/README.md) record why things work this way, and the [glossary](GLOSSARY.md) defines the words we use. Switchin’ was the first name of Contextcrew, which was also called Assemble until version 0.1.1, and Switchin’ remains in some file names.
+The [design decisions](docs/adr/README.md) record why things work this way, and the [glossary](GLOSSARY.md) defines the words we use. Switchin’ was the first name of Contextcrew and remains in some file names.
 
 If you add a Swift file, also add it to the list in `build-macos.sh`. The tests pick up new files by themselves, the build does not.
 

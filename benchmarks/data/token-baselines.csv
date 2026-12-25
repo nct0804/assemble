@@ -2,7 +2,7 @@ metric,client,value,unit,sample_size,statistic,measured_on,source,note
 turn_base_cost_user_config,Codex,24968,input tokens,1,single run,2026-12-17,codex exec --json (run Z),'Reply with OK.' with the user's MCP servers and skills
 turn_base_cost_no_user_config,Codex,20614,input tokens,1,single run,2026-12-17,codex exec --ignore-user-config (run Z2),Same prompt without user config
 first_request_input_plain_sessions,Codex,27490,input tokens,34,median,2026-12-21,scripts/token_baselines.py,First model request of main Codex sessions on one Mac
-first_request_input_handoff_sessions,Codex,26752,input tokens,6,median,2026-12-21,scripts/token_baselines.py,Codex sessions started from an Assemble handoff (prompt or import); subagent and review threads excluded
+first_request_input_handoff_sessions,Codex,26752,input tokens,6,median,2026-12-21,scripts/token_baselines.py,Codex sessions started from a Contextcrew handoff (prompt or import); subagent and review threads excluded
 first_context_plain_sessions,Claude Code,91408,context tokens,175,median,2026-12-21,scripts/token_baselines.py,input + cache write + cache read of the first request
 first_context_plain_sessions_cache_write,Claude Code,52302,tokens,175,median,2026-12-21,scripts/token_baselines.py,
 first_context_plain_sessions_cache_read,Claude Code,35939,tokens,175,median,2026-12-21,scripts/token_baselines.py,
@@ -20,6 +20,6 @@ session_tool_chars_since_compaction,Claude Code,215325,characters,64,median,2026
 session_last_context,Claude Code,281294,context tokens,64,median,2026-12-21,scripts/session_sizes.py,p90 679906
 compacted_sessions_share,Claude Code,39/173,files,173,count,2026-12-16,transcript survey,Summaries are plain text: 7900-24600 characters; typical about 15300
 compacted_sessions_share,Codex,62/249,files,249,count,2026-12-16,transcript survey,Codex compaction is stored encrypted (encrypted_content) and cannot be reused
-prompt_link_limit,Claude Desktop,14336,UTF-16 units,,observed,2026-12-16,claude://code/new?q=,Assemble keeps prompts under 14000
+prompt_link_limit,Claude Desktop,14336,UTF-16 units,,observed,2026-12-16,claude://code/new?q=,Contextcrew keeps prompts under 14000
 provider_switch_budget,Paseo,100000,characters,,source code,2026-12-17,Paseo provider-switch/handoff-context.js,Last 80 items; tool input excluded
 experiment_cost_ab,Codex,268000,input tokens,8,sum,2026-12-17,codex exec runs,About 157000 of them cached
