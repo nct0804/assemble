@@ -3,7 +3,7 @@
 
 Prints aggregate numbers only, never conversation text:
 - Claude Code: context of the first request (input + cache write + cache read),
-  split into sessions that started from an Assemble handoff and plain sessions;
+  split into sessions that started from a Contextcrew handoff and plain sessions;
   context rewritten when a session is resumed after a pause of more than 3 hours.
 - Codex: input tokens of the first model request, handoff vs plain sessions.
 
@@ -11,7 +11,7 @@ Usage: python3 -I token_baselines.py [--pause-hours 3] [--json]
 """
 import argparse, datetime as dt, glob, json, os, statistics as st
 
-MARKER = "Switchin task reference"  # line Assemble appends to every handoff
+MARKER = "Switchin task reference"  # line Contextcrew appends to every handoff
 
 
 def when(stamp):

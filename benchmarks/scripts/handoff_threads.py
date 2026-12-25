@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Token use of Codex conversations that came from an Assemble handoff. Read only.
+"""Token use of Codex conversations that came from a Contextcrew handoff. Read only.
 
 Covers both delivery methods: a prefilled prompt (first user message carries the
 task reference) and an imported conversation (first user message starts with
-"[Assemble imported" or "[Switchin imported"). Prints one CSV row per conversation
-with sizes and token counts only, never message text.
+"[Contextcrew imported", or "[Assemble imported" or "[Switchin imported" from builds
+under the earlier names). Prints one CSV row per conversation with sizes and token
+counts only, never message text.
 
 Usage: python3 -I handoff_threads.py > handoffs.csv
 """
@@ -12,7 +13,7 @@ import csv, glob, json, os, sys
 from datetime import datetime
 
 MARKER = "Switchin task reference"
-IMPORTED = ("[Assemble imported", "[Switchin imported")
+IMPORTED = ("[Contextcrew imported", "[Assemble imported", "[Switchin imported")
 
 
 def text_of(payload):

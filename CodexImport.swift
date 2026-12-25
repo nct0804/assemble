@@ -18,7 +18,9 @@ struct HandoffContent {
 enum CodexImport {
     static let endMark = "<EXTERNAL SESSION IMPORTED>"
     static let summaryHeading = "[Summary Claude wrote when it compacted the conversation. It may be outdated, and later messages take precedence.]"
-    private static let notePrefix = "[Assemble imported excerpts of "
+    private static let notePrefix = "[Contextcrew imported excerpts of "
+    // Conversations imported before the app was renamed from Assemble still begin with its old name.
+    private static let knownNotePrefixes = [notePrefix, "[Assemble imported excerpts of "]
 
     static func transcript(_ handoff: HandoffContent, task: UUID?, id: UUID) throws -> Data {
         try records(handoff, task: task, id: id).reduce(into: Data()) {
@@ -71,7 +73,7 @@ enum CodexImport {
 
     // The request in the first message of an imported conversation, or nil for any other message.
     static func request(in text: String) -> String? {
-        guard text.hasPrefix(notePrefix) else { return nil }
+        guard knownNotePrefixes.contains(where: text.hasPrefix) else { return nil }
         let paragraphs = text.components(separatedBy: "\n\n")
         guard paragraphs[0].hasSuffix("]") else { return nil }
         return HandoffPrompt.withoutMarkers(paragraphs.dropFirst().joined(separator: "\n\n"))
@@ -112,7 +114,7 @@ enum CodexImport {
                     codexHome: URL = SessionHome.standard(for: .codex)) throws -> UUID {
         let manager = FileManager.default, id = UUID()
         // The importer reads Claude transcripts from its home folder, so it gets one that holds only this file.
-        let home = manager.temporaryDirectory.appendingPathComponent("Assemble import " + id.uuidString)
+        let home = manager.temporaryDirectory.appendingPathComponent("Contextcrew import " + id.uuidString)
         try manager.createDirectory(at: home, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? manager.removeItem(at: home) }
         let file = home.appendingPathComponent(".claude/projects/handoff/\(id.uuidString.lowercased()).jsonl")

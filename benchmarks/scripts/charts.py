@@ -207,7 +207,7 @@ def flow(f):
 
 def memory(f):
     f.title("It remembers as much as reading everything.", "With a ninth of the tokens.")
-    picks = [("A", "Assemble", "about 14,000 characters"), ("D", "Shared notes file", "the agent read all of it"),
+    picks = [("A", "Contextcrew", "about 14,000 characters"), ("D", "Shared notes file", "the agent read all of it"),
              ("C2", "Short, told to read a file", "the agent opened it"), ("B", "Shorter handoff", "about 6,000 characters"),
              ("C", "Short, file mentioned", "the agent never opened it")]
     f.mono(0, 118, "What the next agent received")
@@ -234,7 +234,7 @@ def cost(f):
     fresh = median(int(r["claude_cache_write"]) for r in chains if r["agent"] == "claude" and r["method"] == "new+full prompt")
     f.title("It waits for your request.", "And it doesn’t reload an old session.")
     a = f.bars(0, 118, 470, "Tokens used before you ask for anything", [
-        ("Assemble", "“wait for the user”", after, f"{after:,}", True),
+        ("Contextcrew", "“wait for the user”", after, f"{after:,}", True),
         ("Earlier wording", "“check the results first”", before, f"{before:,}", False)], 190, 80)
     b = f.bars(530, 118, 470, "Tokens stored again after a 3-hour break", [
         ("New handoff", "short conversations", fresh, f"{fresh:,.0f}", True),
@@ -289,7 +289,7 @@ def price(f):
         ("Ready to use", "", hop("native"), f"${hop('native'):.2f}", True), ("Pasted", "", hop("A"), f"${hop('A'):.2f}", False)], 116, 56, 40)
     full, trimmed = base["full_import_estimate_long_session"], base["trimmed_import_estimate"]
     f.bars(700, 118, 300, "Conversation size, tokens", [
-        ("Assemble", "", trimmed, f"{trimmed:,}", True), ("Everything", "", full, f"{full:,}", False)], 100, 80, 40)
+        ("Contextcrew", "", trimmed, f"{trimmed:,}", True), ("Everything", "", full, f"{full:,}", False)], 100, 80, 40)
     f.note(a + 8, "Method.", ["Codex: median of 3 pasted and 2 ready handoffs. Claude: one run each. Size: Codex’s own estimate for a",
                               "conversation with 113 requests. Data: pingpong-chains.csv, token-baselines.csv"])
     f.save("price")

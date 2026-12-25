@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
-iconset="$temp/Assemble.iconset"
+iconset="$temp/Contextcrew.iconset"
 mkdir "$iconset"
 
 for size in 16 32 128 256 512; do
@@ -13,6 +13,6 @@ for size in 16 32 128 256 512; do
     rsvg-convert --width "$retina" --height "$retina" icon.svg -o "$iconset/icon_${size}x${size}@2x.png"
 done
 
-iconutil -c icns "$iconset" -o "$temp/Assemble.icns"
+iconutil -c icns "$iconset" -o "$temp/Contextcrew.icns"
 rsvg-convert --format pdf --width 18pt --height 18pt menu.svg -o "$temp/MenuMark.pdf"
-cp "$temp/Assemble.icns" "$temp/MenuMark.pdf" .
+cp "$temp/Contextcrew.icns" "$temp/MenuMark.pdf" .

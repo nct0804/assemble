@@ -570,7 +570,7 @@ final class ClaudeSync: ObservableObject {
         self.askForAccess = askForAccess
     }
 
-    /// Shows the macOS prompt, which also lists Assemble in the Accessibility settings.
+    /// Shows the macOS prompt, which also lists Contextcrew in the Accessibility settings.
     static func showAccessPrompt() {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
@@ -613,7 +613,7 @@ final class ClaudeSync: ObservableObject {
         guard trusted() else {
             if mode == .observe { updated(); return }
             needsPermission = true
-            message = "Turn on Assemble in Accessibility settings to sync Claude’s email and usage. If it is already on, remove it there and try again."
+            message = "Turn on Contextcrew in Accessibility settings to sync Claude’s email and usage. If it is already on, remove it there and try again."
             updated()
             // Only a click on Open and sync may show the system prompt, never
             // automatic sign-in, scheduled refreshes or retries.

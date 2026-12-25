@@ -76,11 +76,11 @@ Every experiment behind [the benchmark data](README.md), in the order it ran. Da
 
 **Question:** with the same six questions, how do a pasted prompt and an imported conversation compare?
 **Result:** both scored 6/6. The pasted prompt (H9) made Codex read its memories, run `git status` and open the issue tracker before the user asked anything: 198,307 input tokens in the first turn, 4 tool calls, 31 s. The imported conversation (H10) treated the excerpts as history and waited: 28,612 tokens, no tool call, 6 s. The first request alone was close: 31,491 against 28,612.
-**Decision:** v7: Assemble's Open in Codex imports the conversation, with the prompt as fallback. The prompt's opening no longer asks the agent to verify results before the user asks for something.
+**Decision:** v7: Contextcrew's Open in Codex imports the conversation, with the prompt as fallback. The prompt's opening no longer asks the agent to verify results before the user asks for something.
 
-## E13. Import from the Assemble button (21 Dec, H11)
+## E13. Import from the Contextcrew button (21 Dec, H11)
 
-**Result:** Assemble imported 18 turns of a long Claude session in 0.13 s, in the right folder, with the task link intact. The first request cost 29,345 tokens. Codex named the conversation after the import note rather than the Claude title.
+**Result:** Contextcrew imported 18 turns of a long Claude session in 0.13 s, in the right folder, with the task link intact. The first request cost 29,345 tokens. Codex named the conversation after the import note rather than the Claude title.
 **Decision:** v7.1 names the conversation "<Claude title> (from Claude)" with `thread/name/set` right after the import, checked against the real Codex folder. The 415,268 input tokens of that first turn came from the 8 tool calls the agent made for the user's open-ended message, each rereading about 50,000 tokens of mostly cached context, not from the import.
 
 ## E14. Repeated prompt-vs-import A/B (21 Dec, runs P1–P4)
@@ -109,12 +109,12 @@ Every experiment behind [the benchmark data](README.md), in the order it ran. Da
 **Question:** can the user open a Codex conversation in Claude and simply keep typing, with no handoff prompt?
 **Survey:** `session-migrate`, `casr` and `resume-from` all convert a transcript into a new native session instead of a prompt; `resume-from` also trims it to a token budget. Claude Desktop accepts `claude://resume?session=<id>` and imports that CLI session. OpenCode has an official `opencode import <file>`. No official Antigravity importer was found; third-party tools write its database directly.
 **Setup:** the Codex session of chain A, hop 4, written as Claude turns with the app's own excerpts. `claude -p --resume <file> --fork-session --session-id <id> "/rename <title>"` then makes Claude store the session itself. OpenCode was tried with a two-message file in a separate data folder.
-**Result:** Claude stored a named session in 1.0 s with `--safe-mode --strict-mcp-config`, without a model call. The quiz scored 6/6 for $0.309, against $0.267 for the prompt; continuing the stored session by ID cost $0.274. Assemble can read the session and hand it on. OpenCode imported and listed its session. Claude reported all of its cache writes as one-hour entries.
+**Result:** Claude stored a named session in 1.0 s with `--safe-mode --strict-mcp-config`, without a model call. The quiz scored 6/6 for $0.309, against $0.267 for the prompt; continuing the stored session by ID cost $0.274. Contextcrew can read the session and hand it on. OpenCode imported and listed its session. Claude reported all of its cache writes as one-hour entries.
 **Follow-up (23 Dec):** Claude Desktop imported the stored session from the link (its log confirms it). The app's own code stored a real Codex conversation (137 MB, 159 messages) in 2.5 s as 44 turns. Asked for the goal, the latest result and the next step, Claude answered all three correctly without tools: $0.051 in safe mode, so not comparable with the costs above.
 **Not tested:** how stable resuming from a file path is, which Claude's help does not document.
 **Decision:** native turns replace the prompt in both directions; the prompt stays as the fallback (ADR 0012).
 
-## E18. What Assemble costs while it runs (23 Dec)
+## E18. What Contextcrew costs while it runs (23 Dec)
 
 **Question:** is the app light enough to stay in the menu bar all day?
 **Setup:** the last published build (commit 0957771) and the new one, side by side on the same 271 local sessions, with one agent at work. The Sessions tab was open for 24 seconds of measured CPU time, then the window was closed for 32 seconds, which includes a refresh.
@@ -122,7 +122,7 @@ Every experiment behind [the benchmark data](README.md), in the order it ran. Da
 **Second run:** both builds were recorded every 2 s for 72 s from launch (`app-cpu-trace.csv`). The old build stayed near 18% with the window open and kept waking for refreshes after it closed; the new one returned to 0% after each scan.
 **Memory, corrected:** a first single run suggested 283 → 101 MB of resident memory. Three launches per build did not confirm it: both builds peaked near 190 MB, because the first scan kept the start of every transcript until it ended. Freeing each one after reading brought the peak to 53 MB (median of 3).
 **Stability check before 0.1.0:** 300 scans in a row and 40 at the same time kept memory flat (188 to 190 MB in the test tool, before the fix above). Of 203 real conversations, 164 could be handed over (median 0.04 s, slowest 1.8 s) and 39 were refused with a reason, such as a deleted folder. About 5,000 deliberately damaged transcripts caused no crash. Opening and closing the window 60 times left no leaks, and CPU time stood still afterwards. The check also found that a transcript that was unreadable for a moment stayed hidden until it changed; it is now read again.
-**Claude usage, added after these measurements:** Claude Desktop’s own usage history was 20 hours old, 0% and 99% used where the account was at 50% and 17%. Assemble now runs Claude Code’s `/usage` when the window opens and on scheduled checks. One run took 2.1 s and 1.4 s of processor time in a separate process, with 0 tokens. The CPU figures above cover only Assemble itself.
+**Claude usage, added after these measurements:** Claude Desktop’s own usage history was 20 hours old, 0% and 99% used where the account was at 50% and 17%. Contextcrew now runs Claude Code’s `/usage` when the window opens and on scheduled checks. One run took 2.1 s and 1.4 s of processor time in a separate process, with 0 tokens. The CPU figures above cover only Contextcrew itself.
 **Decision:** no endless animation, no work while the window is closed, only changed transcripts are read again, each transcript is freed after reading, and release builds are optimized.
 
 ## E19. Same conversation, different Codex accounts (24 Dec)
