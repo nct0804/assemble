@@ -2,7 +2,8 @@
 <p align="center"><strong>Different agents, same task.<br>Different accounts, same conversation.</strong></p>
 <p align="center">
   Move your work between Claude Code and Codex, or switch between accounts of either one.<br>
-  Pick up where you left off and keep typing. A native menu bar app for macOS.
+  Pick up where you left off and keep typing. A native menu bar app for macOS.<br>
+  <sub>Windows and more agents will come later.</sub>
 </p>
 
 <p align="center">
@@ -21,7 +22,8 @@
   <a href="#switch-accounts">Switch accounts</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#faq">FAQ</a> ·
-  <a href="docs/guide.md">Guide</a>
+  <a href="docs/guide.md">Guide</a> ·
+  <a href="#how-you-can-contribute">Contribute</a>
 </p>
 
 **Assemble started with a simple problem: one person, several accounts.** Many people who code with agents have more than one:
@@ -286,7 +288,7 @@ This early version is not notarized by Apple. Use the [one-line install](#instal
 <details>
 <summary><strong>Does it work on Windows or Linux, or with other agents?</strong></summary>
 
-Not yet. Assemble supports Claude Code and Codex on macOS 14 or later. OpenCode and Antigravity are on the [roadmap](#roadmap).
+Not yet. Today Assemble supports Claude Code and Codex on macOS 14 or later. Windows and more agents, starting with OpenCode and Antigravity, are planned for later and have no date yet. See the [roadmap](#roadmap).
 
 </details>
 
@@ -310,9 +312,21 @@ Something else? [Open an issue](https://github.com/nct0804/assemble/issues).
 
 - [x] Hand conversations over between Claude Code and Codex
 - [x] Switch between accounts of the same agent, with usage and reset times
-- [ ] OpenCode and Antigravity
 - [ ] Remind you to hand over before usage runs out
 - [ ] Automatic checkpoints and shared project memory
+- [ ] Later: more agents, starting with OpenCode and Antigravity
+- [ ] Later: Windows
+
+## How you can contribute
+
+Assemble is made by one person, and you can help without writing code. These would help most right now:
+
+- **Try it with two Claude accounts.** This is the biggest gap in our testing. [Tell us](https://github.com/nct0804/assemble/issues/new) whether your Claude Code conversations were still there after switching, and which macOS and Claude versions you use.
+- **Report a handoff that missed something.** Say which direction it went, roughly how long the conversation was, and what the next agent did not know.
+- **Measure it on your Mac.** The [benchmark scripts](benchmarks/README.md#reproduce-on-your-own-sessions) only read your sessions and print totals, never message text. Our numbers come from one Mac, so a second one tells us a lot.
+- **Fix a bug or improve the guide.** [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and send a change.
+
+Issues are public. Please leave out sign-in files, account emails and private conversations.
 
 ## Support and license
 
