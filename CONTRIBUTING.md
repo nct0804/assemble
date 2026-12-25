@@ -20,7 +20,7 @@ Assemble does not switch accounts by itself when a limit runs out, and does not 
 
 Issues are public. Leave out sign-in files, account emails, private conversations and anything from `~/Library/Application Support/Switchin`. Blur emails and titles in screenshots.
 
-If you found a security problem, do not describe it in an issue. Open one that only asks for a private way to get in touch.
+**Found a security problem?** Do not open an issue. [Report it privately](https://github.com/nct0804/assemble/security/advisories/new) instead, so that only the maintainer sees it. You need a GitHub account.
 
 ## Build and test
 
