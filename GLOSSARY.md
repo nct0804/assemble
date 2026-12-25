@@ -1,6 +1,6 @@
-# Assemble
+# Contextcrew
 
-Assemble helps people continue any task when switching between coding agent clients or accounts.
+Contextcrew helps people continue any task when switching between coding agent clients or accounts.
 
 ## Language
 

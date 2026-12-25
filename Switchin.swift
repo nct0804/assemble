@@ -223,7 +223,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
             defer { requestingNotificationPermission = false }
             do {
                 guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) else {
-                    usageReminderError = "Allow Assemble notifications in System Settings to enable reminders."
+                    usageReminderError = "Allow Contextcrew notifications in System Settings to enable reminders."
                     return
                 }
                 usageRemindersEnabled = true
@@ -257,7 +257,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
         let settings = await center.notificationSettings()
         guard usageRemindersEnabled else { return }
         guard settings.authorizationStatus == .authorized else {
-            usageReminderError = "Allow Assemble notifications in System Settings to receive reminders."
+            usageReminderError = "Allow Contextcrew notifications in System Settings to receive reminders."
             return
         }
         usageReminderError = ""
@@ -279,7 +279,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
                     notified.insert(id)
                     defaults.set(notified.sorted(), forKey: key)
                 } catch {
-                    usageReminderError = "Couldn’t deliver a reminder. Check Assemble notifications in System Settings."
+                    usageReminderError = "Couldn’t deliver a reminder. Check Contextcrew notifications in System Settings."
                 }
             }
         }
@@ -612,10 +612,11 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
     private let defaults = UserDefaults.standard
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The app’s former name. macOS keeps the icon’s position under it, so changing it would lose the position.
         item.autosaveName = "Assemble"
         if let button = item.button {
-            button.toolTip = "Assemble"
-            button.setAccessibilityLabel("Assemble")
+            button.toolTip = "Contextcrew"
+            button.setAccessibilityLabel("Contextcrew")
             let icon = Bundle.main.url(forResource: "MenuMark", withExtension: "pdf")
                 .flatMap { NSImage(contentsOf: $0) }
                 ?? NSImage(systemSymbolName: "square.stack", accessibilityDescription: nil)
@@ -687,7 +688,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
             try save(profiles + [profile])
             discover(profile.client)
             if profile.client == .codex { showPopover() }
-        } catch { signInError = "Couldn’t save the account in Assemble." }
+        } catch { signInError = "Couldn’t save the account in Contextcrew." }
     }
 
     @MainActor private func addClaude(_ profile: Profile) async {
@@ -705,7 +706,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
             for _ in 0..<300 {
                 try Task.checkCancellation()
                 guard login.exclusive(app) else {
-                    throw DesktopFailure("The Claude sign-in window closed or another copy opened. Retry from Assemble.")
+                    throw DesktopFailure("The Claude sign-in window closed or another copy opened. Retry from Contextcrew.")
                 }
                 let scope = await Task.detached { Usage.claude(at: login.target.data).scope }.value
                 try Task.checkCancellation()
@@ -821,7 +822,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
 
 #if !TESTING
 @main
-struct Assemble {
+struct Contextcrew {
     static func main() {
         let app = NSApplication.shared
         let delegate = MenuApp()

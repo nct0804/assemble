@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Assemble. Four color-coded groups of identical robot icons orbit Working Sessions. Repeated icons show multiple accounts for the same agent. White corners mark the active account."></h1>
+<h1 align="center"><img src="docs/brand/github-banner.webp" width="960" alt="Contextcrew. Four color-coded groups of identical robot icons orbit Working Sessions. Repeated icons show multiple accounts for the same agent. White corners mark the active account."></h1>
 <p align="center"><strong>Different agents, same task.<br>Different accounts, same conversation.</strong></p>
 <p align="center">
   Move your work between Claude Code and Codex, or switch between accounts of either one.<br>
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nct0804/assemble/releases/latest/download/Assemble.zip"><img src="https://img.shields.io/badge/Download_for_macOS-1c7a54?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
+  <a href="https://github.com/nct0804/contextcrew/releases/latest/download/Contextcrew.zip"><img src="https://img.shields.io/badge/Download_for_macOS-1c7a54?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
   <a href="#how-you-can-contribute">Contribute</a>
 </p>
 
-**Assemble started with a simple problem: one person, several accounts.** Many people who code with agents have more than one:
+**Contextcrew started with a simple problem: one person, several accounts.** Many people who code with agents have more than one:
 
 - **Plans that fit the work.** Two smaller plans, such as Codex Go and Plus, instead of one large Pro plan, because their use changes from month to month.
 - **Work and personal.** One account from an employer or client, and one of their own.
@@ -34,7 +34,7 @@
 
 The same goes for Claude and other agents. Every change of account means signing out and in, checking what is left, and finding your place again. Moving to a different agent is worse: you explain the whole job from the start.
 
-Assemble handles both from the menu bar, and you keep working in each agent’s own app:
+Contextcrew handles both from the menu bar, and you keep working in each agent’s own app:
 
 | | Switch agents | Switch accounts |
 | --- | --- | --- |
@@ -52,9 +52,9 @@ Thinking about a second plan? Read [what providers allow](#am-i-allowed) first. 
   <img src="docs/charts/sessions-light.png" width="100%" alt="The Sessions tab with sample data. Two conversations are marked as running, one in Claude Code and one in Codex, and each project names the agents at work in it. Each conversation has a Continue button and a button that opens it in the other agent. Two conversations about the same task show that they are linked.">
 </picture>
 
-1. **You click.** Assemble reads the conversation from your Mac. The original is never changed.
+1. **You click.** Contextcrew reads the conversation from your Mac. The original is never changed.
 2. **It picks what matters.** Your first request, what you asked since, and the latest messages, up to about 14,000 characters. Tool output stays behind.
-3. **The other agent opens it** as earlier turns, in the same project folder. If that is not possible, Assemble prepares a message for you to send instead.
+3. **The other agent opens it** as earlier turns, in the same project folder. If that is not possible, Contextcrew prepares a message for you to send instead.
 4. **You keep typing.** The next agent is told to wait for your request, not to start running commands. The picked messages go to its provider with that request, like any other chat.
 
 Conversations you hand over stay linked, numbered from the original to the latest.
@@ -81,11 +81,11 @@ Conversations you hand over stay linked, numbered from the original to the lates
   <img src="docs/charts/accounts-light.png" width="100%" alt="The Accounts tab with sample data. Codex and Claude each show the average left of the 5-hour and weekly limits. Two saved Codex accounts show their plan, what is left, when it resets, how long the plan is valid and how many resets are left.">
 </picture>
 
-1. **Add each account once.** You sign in on the provider’s own page. Assemble never sees your password.
-2. **Click the account you want.** Assemble asks before it restarts Codex or Claude. For Codex, it also checks the new sign-in and restores the previous one if the check fails.
+1. **Add each account once.** You sign in on the provider’s own page. Contextcrew never sees your password.
+2. **Click the account you want.** Contextcrew asks before it restarts Codex or Claude. For Codex, it also checks the new sign-in and restores the previous one if the check fails.
 3. **Open the same conversation.** Your accounts share the local Codex and Claude Code conversations on your Mac, so nothing is copied or summarized.
 
-Each account shows what is left of its 5-hour and weekly limits and when they reset. Bars turn orange and then red as usage runs low, and Assemble can remind you. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
+Each account shows what is left of its 5-hour and weekly limits and when they reset. Bars turn orange and then red as usage runs low, and Contextcrew can remind you. Codex also reports how long a plan is valid and how many limit resets you have left. Claude does not.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/relay-dark.svg">
@@ -95,7 +95,7 @@ Each account shows what is left of its 5-hour and weekly limits and when they re
 **What has been tested**
 
 - **Codex:** used daily with several real accounts. In a check of one Mac’s history, 7 conversations had continued under another account, and 4 of them later returned to an earlier one ([E19](benchmarks/EXPERIMENTS.md#e19-same-conversation-different-codex-accounts-24-dec)).
-- **Claude Code:** automated tests with sample data pass, but switching between two real Claude accounts has not been tested yet, because the developer has only one. If you have two, please [tell us how it went](https://github.com/nct0804/assemble/issues).
+- **Claude Code:** automated tests with sample data pass, but switching between two real Claude accounts has not been tested yet, because the developer has only one. If you have two, please [tell us how it went](https://github.com/nct0804/contextcrew/issues).
 
 **Good to know**
 
@@ -105,7 +105,7 @@ Each account shows what is left of its 5-hour and weekly limits and when they re
 
 ## Private by design
 
-There is no Assemble account and no Assemble server. Assemble reads your conversations on your Mac, and they reach a provider only when you continue one in its agent. The code is open for you to check.
+There is no Contextcrew account and no Contextcrew server. Contextcrew reads your conversations on your Mac, and they reach a provider only when you continue one in its agent. The code is open for you to check.
 
 ## Benchmarks
 
@@ -113,12 +113,12 @@ Handing work over is easy to claim and hard to check. So we asked the next agent
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/memory-dark.svg">
-  <img src="docs/charts/memory-light.svg" width="100%" alt="Right answers out of six and tokens added. Assemble: 6 and 3,698. Shared notes file: 6 and 33,704. Short, told to read a file: 6 and 31,236. Shorter handoff: 3 and 1,652. Short, file mentioned: 1 and 1,054.">
+  <img src="docs/charts/memory-light.svg" width="100%" alt="Right answers out of six and tokens added. Contextcrew: 6 and 3,698. Shared notes file: 6 and 33,704. Short, told to read a file: 6 and 31,236. Shorter handoff: 3 and 1,652. Short, file mentioned: 1 and 1,054.">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/cost-dark.svg">
-  <img src="docs/charts/cost-light.svg" width="100%" alt="Tokens used before you ask: 30,542 with Assemble, 246,830 with an earlier wording that ran 6 commands. Tokens stored again after a 3-hour break: 72,654 for a new handoff, 206,921 for a typical long session, 623,604 or more for one in ten.">
+  <img src="docs/charts/cost-light.svg" width="100%" alt="Tokens used before you ask: 30,542 with Contextcrew, 246,830 with an earlier wording that ran 6 commands. Tokens stored again after a 3-hour break: 72,654 for a new handoff, 206,921 for a typical long session, 623,604 or more for one in ten.">
 </picture>
 
 <picture>
@@ -139,17 +139,17 @@ You need macOS 14 (Sonoma) or later, on Apple silicon or Intel, and [Codex](http
 Open **Terminal**, paste this line and press Return:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nct0804/assemble/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/nct0804/contextcrew/main/install.sh | sh
 ```
 
-It downloads the latest release, checks it, puts Assemble in **Applications** and opens it. To update later, quit Assemble and run the line again.
+It downloads the latest release, checks it, puts Contextcrew in **Applications** and opens it. To update later, quit Contextcrew and run the line again.
 
 This early version is not notarized by Apple, and macOS does not warn you about that when an app is installed this way. You can read [the script](install.sh) first.
 
 ### Install by hand
 
-1. [Download Assemble](https://github.com/nct0804/assemble/releases/latest/download/Assemble.zip), open the file, and drag **Assemble** to **Applications**.
-2. Open Assemble. macOS blocks it the first time because it is not notarized.
+1. [Download Contextcrew](https://github.com/nct0804/contextcrew/releases/latest/download/Contextcrew.zip), open the file, and drag **Contextcrew** to **Applications**.
+2. Open Contextcrew. macOS blocks it the first time because it is not notarized.
 3. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
 
 ### Build it yourself
@@ -157,18 +157,18 @@ This early version is not notarized by Apple, and macOS does not warn you about 
 You need Git and Apple’s Command Line Tools. If `swiftc --version` fails, run `xcode-select --install` and finish the installer first.
 
 ```sh
-git clone https://github.com/nct0804/assemble.git
-cd assemble
+git clone https://github.com/nct0804/contextcrew.git
+cd contextcrew
 sh build-macos.sh
 sh install-macos.sh
-open /Applications/Assemble.app
+open /Applications/Contextcrew.app
 ```
 
-After installation, find Assemble in **Finder → Applications** and **Launchpad** (macOS 14–15) or **Spotlight → Apps** (macOS 26). If your account cannot write to Applications from Terminal, copy `.build/Assemble.app` there in Finder.
+After installation, find Contextcrew in **Finder → Applications** and **Launchpad** (macOS 14–15) or **Spotlight → Apps** (macOS 26). If your account cannot write to Applications from Terminal, copy `.build/Contextcrew.app` there in Finder.
 
 ### First steps
 
-1. Click the **Assemble** icon in the menu bar, or press **Control–Shift–Command–A**.
+1. Click the **Contextcrew** icon in the menu bar, or press **Control–Shift–Command–A**.
 2. To switch agents, open **Sessions**, choose a project, and click **Open in Claude** or **Open in Codex** beside a conversation.
 3. To switch accounts, open **Accounts**, add your other account, and click it whenever you need it.
 4. Type your next request in the window that opens.
@@ -182,9 +182,9 @@ The [user guide](docs/guide.md) covers accounts, storage, permissions, troublesh
 <details>
 <summary><strong>Why not use one app that runs all my agents?</strong></summary>
 
-It comes down to preference. Some people like a single window for every agent, and those apps do that well. Assemble is for people who prefer each agent’s own app: Claude Code in Claude Desktop, and Codex in its own app, with the interface and features their makers built for them.
+It comes down to preference. Some people like a single window for every agent, and those apps do that well. Contextcrew is for people who prefer each agent’s own app: Claude Code in Claude Desktop, and Codex in its own app, with the interface and features their makers built for them.
 
-Assemble does not replace those apps or run agents itself. It stays in the menu bar and moves your work between them, so you keep the setup you already know.
+Contextcrew does not replace those apps or run agents itself. It stays in the menu bar and moves your work between them, so you keep the setup you already know.
 
 </details>
 
@@ -207,7 +207,7 @@ Preparing the handoff calls no model. The carried messages count as input when y
 <details>
 <summary><strong>Will it interrupt work that is running?</strong></summary>
 
-Moving to the other agent does not. If the agent is in the middle of a turn, Assemble waits for that turn to end. Switching accounts restarts Codex or Claude, so finish or stop running work first. Assemble asks before it restarts the app.
+Moving to the other agent does not. If the agent is in the middle of a turn, Contextcrew waits for that turn to end. Switching accounts restarts Codex or Claude, so finish or stop running work first. Contextcrew asks before it restarts the app.
 
 </details>
 
@@ -237,14 +237,14 @@ Having more than one is allowed, with limits. Checked on 24 December 2026:
 - **Anthropic:** up to [three Claude accounts](https://support.claude.com/en/articles/8287232-verify-your-phone-number) can be verified with the same phone number.
 - **Both** forbid sharing an account with other people ([OpenAI](https://openai.com/policies/row-terms-of-use/), [Anthropic](https://www.anthropic.com/legal/consumer-terms)).
 
-The OpenAI terms also forbid circumventing rate limits. Asked about moving to a second paid account after reaching a limit, OpenAI support [could not give a definite answer](https://community.openai.com/t/can-i-use-two-plus-accounts/1412016). Assemble does not raise or remove any limit, does not switch accounts by itself, and cannot lift a device limit. If you mainly need more usage, a larger plan or extra credits is the safer choice. For work accounts, your employer’s rules apply too.
+The OpenAI terms also forbid circumventing rate limits. Asked about moving to a second paid account after reaching a limit, OpenAI support [could not give a definite answer](https://community.openai.com/t/can-i-use-two-plus-accounts/1412016). Contextcrew does not raise or remove any limit, does not switch accounts by itself, and cannot lift a device limit. If you mainly need more usage, a larger plan or extra credits is the safer choice. For work accounts, your employer’s rules apply too.
 
 </details>
 
 <details>
 <summary><strong>Does it work with Claude Chat or ChatGPT chats?</strong></summary>
 
-No. Assemble works with conversations stored on your Mac, which means Claude Code and local Codex conversations. Claude Chat and ChatGPT keep theirs online under each account.
+No. Contextcrew works with conversations stored on your Mac, which means Claude Code and local Codex conversations. Claude Chat and ChatGPT keep theirs online under each account.
 
 </details>
 
@@ -258,14 +258,14 @@ On this Mac, yes. Accounts of the same agent share the local conversations, and 
 <details>
 <summary><strong>Where are my sign-ins stored?</strong></summary>
 
-On your Mac. Assemble keeps the sign-in file of each saved Codex account in `~/Library/Application Support/Switchin/Profiles`, readable only by your macOS user. Each added Claude account has its own Claude Desktop folder there. Treat this folder like a password and do not share it.
+On your Mac. Contextcrew keeps the sign-in file of each saved Codex account in `~/Library/Application Support/Switchin/Profiles`, readable only by your macOS user. Each added Claude account has its own Claude Desktop folder there. Treat this folder like a password and do not share it.
 
 </details>
 
 <details>
-<summary><strong>Does Assemble send my data anywhere?</strong></summary>
+<summary><strong>Does Contextcrew send my data anywhere?</strong></summary>
 
-Assemble has no server and no analytics. It asks the Codex and Claude software on your Mac for usage and account details, and those contact their own providers. The [install script](install.sh) downloads from GitHub.
+Contextcrew has no server and no analytics. It asks the Codex and Claude software on your Mac for usage and account details, and those contact their own providers. The [install script](install.sh) downloads from GitHub.
 
 </details>
 
@@ -288,25 +288,25 @@ This early version is not notarized by Apple. Use the [one-line install](#instal
 <details>
 <summary><strong>Does it work on Windows or Linux, or with other agents?</strong></summary>
 
-Not yet. Today Assemble supports Claude Code and Codex on macOS 14 or later. Windows and more agents, starting with OpenCode and Antigravity, are planned for later and have no date yet. See the [roadmap](#roadmap).
+Not yet. Today Contextcrew supports Claude Code and Codex on macOS 14 or later. Windows and more agents, starting with OpenCode and Antigravity, are planned for later and have no date yet. See the [roadmap](#roadmap).
 
 </details>
 
 <details>
 <summary><strong>Why is there a folder named Switchin?</strong></summary>
 
-Switchin’ was the first name of Assemble. The data folder kept it so that existing accounts and links continue to work.
+Switchin’ was the first name of Contextcrew. The data folder kept it so that existing accounts and links continue to work.
 
 </details>
 
 <details>
 <summary><strong>How do I uninstall it?</strong></summary>
 
-Quit Assemble from **Settings** and move it to the Trash. The guide explains how to [remove saved accounts and data](docs/guide.md#update-and-uninstall) too.
+Quit Contextcrew from **Settings** and move it to the Trash. The guide explains how to [remove saved accounts and data](docs/guide.md#update-and-uninstall) too.
 
 </details>
 
-Something else? [Open an issue](https://github.com/nct0804/assemble/issues).
+Something else? [Open an issue](https://github.com/nct0804/contextcrew/issues).
 
 ## Roadmap
 
@@ -319,9 +319,9 @@ Something else? [Open an issue](https://github.com/nct0804/assemble/issues).
 
 ## How you can contribute
 
-Assemble is made by one person, and you can help without writing code. These would help most right now:
+Contextcrew is made by one person, and you can help without writing code. These would help most right now:
 
-- **Try it with two Claude accounts.** This is the biggest gap in our testing. [Tell us](https://github.com/nct0804/assemble/issues/new) whether your Claude Code conversations were still there after switching, and which macOS and Claude versions you use.
+- **Try it with two Claude accounts.** This is the biggest gap in our testing. [Tell us](https://github.com/nct0804/contextcrew/issues/new) whether your Claude Code conversations were still there after switching, and which macOS and Claude versions you use.
 - **Report a handoff that missed something.** Say which direction it went, roughly how long the conversation was, and what the next agent did not know.
 - **Measure it on your Mac.** The [benchmark scripts](benchmarks/README.md#reproduce-on-your-own-sessions) only read your sessions and print totals, never message text. Our numbers come from one Mac, so a second one tells us a lot.
 - **[Add a translation](CONTRIBUTING.md#add-a-translation)** of the README or the guide.
@@ -331,9 +331,9 @@ Issues are public. Please leave out sign-in files, account emails and private co
 
 ## Support and license
 
-Assemble is free and open source under the [MIT License](LICENSE). If it saves you time, you can support its development.
+Contextcrew is free and open source under the [MIT License](LICENSE). If it saves you time, you can support its development.
 
-Assemble is an independent project. It is not affiliated with or endorsed by OpenAI or Anthropic. Codex and Claude are trademarks of their owners.
+Contextcrew is an independent project. It is not affiliated with or endorsed by OpenAI or Anthropic. Codex and Claude are trademarks of their owners.
 
 <p align="center">
   <a href="https://buymeacoffee.com/nct0804">

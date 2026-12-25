@@ -1,8 +1,8 @@
-# Assemble brand
+# Contextcrew brand
 
 Orbital Loom has three identical modules orbiting a shared center. The modules represent agents or accounts taking successive turns. The staggered cuts suggest a handoff, and the open center represents the task that continues through those turns.
 
-Use the [wordmark](logo.svg) when the product name needs to appear with the symbol. The [app icon source](icon.svg) is used for the [macOS icon](Assemble.icns). The [menu bar design](menu.svg) uses the same silhouette. macOS tints its [template image](MenuMark.pdf) to match the menu bar.
+Use the [wordmark](logo.svg) when the product name needs to appear with the symbol. The [app icon source](icon.svg) is used for the [macOS icon](Contextcrew.icns). The [menu bar design](menu.svg) uses the same silhouette. macOS tints its [template image](MenuMark.pdf) to match the menu bar.
 
 The app icon pairs a deep green tile with warm ivory, sage and jade. The outlined wordmark and its symbol share a single color on light and dark backgrounds.
 

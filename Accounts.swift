@@ -560,7 +560,7 @@ struct AccountsView: View {
             .foregroundStyle(Color(red: 0.86, green: 0.91, blue: 0.79))
             .background(Color(red: 0.08, green: 0.16, blue: 0.14), in: RoundedRectangle(cornerRadius: 10))
             .accessibilityHidden(true)
-            Text("Assemble").font(.system(size: 23, weight: .semibold)).tracking(-0.55)
+            Text("Contextcrew").font(.system(size: 23, weight: .semibold)).tracking(-0.55)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if section == .accounts {
@@ -667,7 +667,7 @@ struct AccountsView: View {
                 }.padding(12).panel()
             } else if confirmClaude && client == .claude {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Finish active work first. Assemble will quit Claude and reopen it for sign-in. Local Code projects and transcripts are shared. Chat and cloud Projects stay separate.")
+                    Text("Finish active work first. Contextcrew will quit Claude and reopen it for sign-in. Local Code projects and transcripts are shared. Chat and cloud Projects stay separate.")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Spacer()
@@ -747,7 +747,7 @@ struct AccountsView: View {
                 option("Mask email addresses", isOn: $mask)
                 separator
                 option("Discover local sessions",
-                       detail: "The session list stays in memory while Sessions is open. Assemble saves which sessions share a task, never their titles or messages.",
+                       detail: "The session list stays in memory while Sessions is open. Contextcrew saves which sessions share a task, never their titles or messages.",
                        isOn: $discoverSessions)
                 separator
                 option("Show conversation titles and previews", isOn: $showSessionTitles).disabled(!discoverSessions)
@@ -781,7 +781,7 @@ struct AccountsView: View {
             HStack {
                 Text("Planned integrations: Antigravity, OpenCode").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Quit Assemble") { NSApp.terminate(nil) }.controlSize(.small)
+                Button("Quit Contextcrew") { NSApp.terminate(nil) }.controlSize(.small)
             }.padding(.leading, 12)
         }
     }
@@ -825,7 +825,7 @@ struct AccountsView: View {
     private func editor(_ account: DesktopAccount) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if removing {
-                Text("Remove \(email(account)) from Assemble?").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                Text("Remove \(email(account)) from Contextcrew?").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
                 note("Desktop stays signed in and its files remain on this Mac.")
                 HStack {
                     Spacer()
@@ -853,7 +853,7 @@ struct AccountsView: View {
                 if account.client == .claude || account.profile != nil {
                     HStack {
                         if account.profile != nil {
-                            Button("Remove from Assemble…", role: .destructive) { removing = true }
+                            Button("Remove from Contextcrew…", role: .destructive) { removing = true }
                         }
                         Spacer()
                         if account.client == .claude {
@@ -869,7 +869,7 @@ struct AccountsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            Picker("Assemble navigation", selection: $section) {
+            Picker("Contextcrew navigation", selection: $section) {
                 ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
                 .frame(maxWidth: .infinity)

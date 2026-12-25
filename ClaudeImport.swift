@@ -35,7 +35,7 @@ enum ClaudeImport {
     static func run(_ handoff: HandoffContent, task: UUID?, executable: URL,
                     store: URL = SessionHome.standard(for: .claude), timeout: TimeInterval = 20) throws -> UUID {
         let manager = FileManager.default, source = UUID(), id = UUID()
-        let folder = manager.temporaryDirectory.appendingPathComponent("Assemble import " + source.uuidString)
+        let folder = manager.temporaryDirectory.appendingPathComponent("Contextcrew import " + source.uuidString)
         try manager.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? manager.removeItem(at: folder) }
         let file = folder.appendingPathComponent(source.uuidString.lowercased() + ".jsonl")

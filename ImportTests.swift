@@ -4,6 +4,7 @@ enum ImportTests {
     @MainActor static func run(at root: URL) throws {
         try writesTranscripts(at: root.appendingPathComponent("transcript"))
         try handsImportsOn(at: root.appendingPathComponent("onward"))
+        try handsAssembleImportsOn(at: root.appendingPathComponent("assemble"))
         try readsImporterReplies()
         try namesRenamedConversations(at: root.appendingPathComponent("renamed"))
         try waitsForTheNextRequest()
@@ -43,7 +44,7 @@ enum ImportTests {
         let stamps = messages.compactMap { $0["timestamp"] as? String }
         check(stamps.count == messages.count && stamps == stamps.sorted() && Set(stamps).count == stamps.count, "Codex keeps the order.")
         let texts = messages.compactMap(text)
-        check(texts[0].hasPrefix("[Assemble imported excerpts of the Claude Code session “Fix login flow”."))
+        check(texts[0].hasPrefix("[Contextcrew imported excerpts of the Claude Code session “Fix login flow”."))
         check(texts[0].contains("last recorded on branch 12-login.") && texts[0].contains("uncommitted changes.]\n\nFix the login form"))
         check(texts[0].hasSuffix("\n\n" + TaskStore.reference(task)), "The task links the imported conversation.")
         check(texts[1] == CodexImport.summaryHeading + "\n\nGoal: login")
@@ -58,7 +59,7 @@ enum ImportTests {
                                   worktreeRemoved: false, branch: nil)
         let plain = try records(CodexImport.transcript(bare, task: nil, id: id))
         check(plain.compactMap(text) == [
-            "[Assemble imported excerpts of a Claude Code session. Tool calls and their output were not imported, and […] marks text or messages that were left out. Before acting on files, inspect the current files and existing edits.]",
+            "[Contextcrew imported excerpts of a Claude Code session. Tool calls and their output were not imported, and […] marks text or messages that were left out. Before acting on files, inspect the current files and existing edits.]",
             "Only this"
         ])
         check(plain.last?["customTitle"] as? String == "Only this (from Claude)")
@@ -103,8 +104,38 @@ enum ImportTests {
         let link = try SessionDiscovery.handoffLink(for: session, to: .claude, task: UUID())
         let prompt = URLComponents(url: link, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "q" }!.value!
         check(prompt.contains("Initial request:\nFix the login form\n") && prompt.contains("summary: Goal: login"))
-        for note in ["Assemble imported", CodexImport.endMark, TaskStore.reference(task), "Summary Claude wrote"] {
+        for note in ["Contextcrew imported", CodexImport.endMark, TaskStore.reference(task), "Summary Claude wrote"] {
             check(!prompt.contains(note), note)
+        }
+    }
+
+    // Conversations imported while the app was called Assemble keep its note.
+    private static func handsAssembleImportsOn(at root: URL) throws {
+        let work = root.appendingPathComponent("work"), task = UUID()
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let opening = "[Assemble imported excerpts of the Claude Code session “Fix login”. Tool calls and their output were not imported, and […] marks text or messages that were left out. Before acting on files, inspect the current files and existing edits.]\n\nFix the login form\n\n" + TaskStore.reference(task)
+        for client in [Client.codex, .claude] {
+            let id = UUID(), home = SessionHome(client: client, directory: root.appendingPathComponent(client.rawValue), label: "Test")
+            func turn(_ role: String, _ text: String) -> [String:Any] {
+                client == .codex
+                    ? ["type": "event_msg", "payload": ["type": role == "user" ? "user_message" : "agent_message", "message": text]]
+                    : ["type": role, "sessionId": id.uuidString, "cwd": work.path, "message": ["role": role, "content": text]]
+            }
+            let summary = turn("user", CodexImport.summaryHeading + "\n\nGoal: login")
+            // Each app marks the end of the imported turns in its own way.
+            let records = client == .codex
+                ? [["type": "session_meta", "payload": ["id": id.uuidString, "cwd": work.path]],
+                   turn("user", opening), summary, turn("assistant", CodexImport.endMark), turn("user", "Now add tests")]
+                : [turn("user", opening), summary, turn("user", "<command-name>/rename</command-name>"), turn("user", "Now add tests")]
+            let data = try records.reduce(into: Data()) { $0 += try JSONSerialization.data(withJSONObject: $1) + Data([10]) }
+            let file = home.directory.appendingPathComponent(client == .codex ? "sessions/one/rollout-2026-01-01-\(id).jsonl" : "projects/work/\(id).jsonl")
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: file)
+            let session = SessionDiscovery.read(file, in: home, includeTitle: true)!
+            check(session.handoffTask == task, client.rawValue)
+            let onward = try SessionDiscovery.handoff(for: session)
+            check(onward.request == "Fix the login form", client.rawValue)
+            check(onward.messages.map(\.role) == ["summary", "user"] && onward.messages.map(\.text) == ["Goal: login", "Now add tests"], client.rawValue)
         }
     }
 
@@ -145,7 +176,7 @@ enum ImportTests {
         check(turns.map { $0["type"] as? String } == ["user", "user", "assistant", "user", "assistant"])
         check(turns.first?["parentUuid"] is NSNull && zip(turns.dropFirst(), turns).allSatisfy { $0["parentUuid"] as? String == $1["uuid"] as? String },
               "Claude follows these links to find earlier turns.")
-        check(text(turns[0])!.hasPrefix("[Assemble imported excerpts of the Codex session “Fix login”."))
+        check(text(turns[0])!.hasPrefix("[Contextcrew imported excerpts of the Codex session “Fix login”."))
         check(((turns[2]["message"] as? [String:Any])?["content"] as? [[String:Any]])?.first?["text"] as? String == "Fixed half")
 
         // The user goes on in Claude, then hands the conversation back.
@@ -288,7 +319,7 @@ enum ImportTests {
     }
 
     private static func readsImporterReplies() throws {
-        let ours = "/var/folders/x/T/assemble-import/.claude/projects/handoff/1b4e28ba-2fa1-11d2-883f-0016d3cca427.jsonl"
+        let ours = "/var/folders/x/T/contextcrew-import/.claude/projects/handoff/1b4e28ba-2fa1-11d2-883f-0016d3cca427.jsonl"
         func session(_ path: String) -> [String:Any] { ["path": path, "cwd": "/work", "title": "T"] }
         func detect(_ sessions: [[String:Any]]) -> [String:Any] {
             ["items": [["itemType": "SKILLS", "details": ["skills": []]],

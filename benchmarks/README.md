@@ -1,6 +1,6 @@
 # Handoff benchmarks
 
-What does it cost to hand a coding conversation from one agent to another, and how much of the conversation survives? This folder holds every measurement taken while building Assemble's handoffs between Claude Code and Codex, from 16 to 24 December 2026: token counts, A/B runs, live handoffs, transcript surveys and timings. It also holds the scripts that produced them, so you can rerun them on your own sessions.
+What does it cost to hand a coding conversation from one agent to another, and how much of the conversation survives? This folder holds every measurement taken while building Contextcrew's handoffs between Claude Code and Codex, from 16 to 24 December 2026: token counts, A/B runs, live handoffs, transcript surveys and timings. It also holds the scripts that produced them, so you can rerun them on your own sessions.
 
 All numbers come from one Mac and its real local sessions. Most comparisons are single runs. Read them as direction, not as statistics. See [Limits](#limits).
 
@@ -16,23 +16,23 @@ flowchart LR
     B --> C[Ask the next agent<br>six questions]
     C --> D[Compare with<br>the original]
     C --> E[Read tokens from<br>its own records]
-    D --> F[Keep the best way<br>in Assemble]
+    D --> F[Keep the best way<br>in Contextcrew]
     E --> F
 ```
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/charts/memory-dark.svg">
-  <img src="../docs/charts/memory-light.svg" width="100%" alt="Right answers out of six and tokens added. Assemble: 6 and 3,698. Shared notes file: 6 and 33,704. Short, told to read a file: 6 and 31,236. Shorter handoff: 3 and 1,652. Short, file mentioned: 1 and 1,054.">
+  <img src="../docs/charts/memory-light.svg" width="100%" alt="Right answers out of six and tokens added. Contextcrew: 6 and 3,698. Shared notes file: 6 and 33,704. Short, told to read a file: 6 and 31,236. Shorter handoff: 3 and 1,652. Short, file mentioned: 1 and 1,054.">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/charts/cost-dark.svg">
-  <img src="../docs/charts/cost-light.svg" width="100%" alt="Tokens used before you ask: 30,542 with Assemble, 246,830 with an earlier wording that ran 6 commands. Tokens stored again after a 3-hour break: 72,654 for a new handoff, 206,921 for a typical long session, 623,604 or more for one in ten.">
+  <img src="../docs/charts/cost-light.svg" width="100%" alt="Tokens used before you ask: 30,542 with Contextcrew, 246,830 with an earlier wording that ran 6 commands. Tokens stored again after a 3-hour break: 72,654 for a new handoff, 206,921 for a typical long session, 623,604 or more for one in ten.">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/charts/price-dark.svg">
-  <img src="../docs/charts/price-light.svg" width="100%" alt="First turn in Codex: 6.2 credits ready to use, 4.9 pasted. In Claude: $0.31 ready to use, $0.27 pasted. Conversation size: 3,301 tokens with Assemble, 205,317 for everything.">
+  <img src="../docs/charts/price-light.svg" width="100%" alt="First turn in Codex: 6.2 credits ready to use, 4.9 pasted. In Claude: $0.31 ready to use, $0.27 pasted. Conversation size: 3,301 tokens with Contextcrew, 205,317 for everything.">
 </picture>
 
 <picture>
@@ -86,7 +86,7 @@ One long Claude Code session (113 user turns, compacted) was handed to Codex in 
 | Run | Handoff | Input tokens | Added to base | Tool calls | Correct |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Z | "Reply with OK." | 24,968 | — | 0 | — |
-| A | Assemble prompt, 13,742 characters | 28,666 | +3,698 | 0 | 6/6 |
+| A | Contextcrew prompt, 13,742 characters | 28,666 | +3,698 | 0 | 6/6 |
 | B | Prompt cut to 5,854 characters | 26,620 | +1,652 | 0 | 3/6 |
 | B2 | 5,854 characters + strong pointer to notes | 26,664 | +1,696 | 0 | 3/6 |
 | C | 3,403 characters + weak pointer to notes | 26,022 | +1,054 | 0 | 1/6 |
@@ -97,7 +97,7 @@ Runs used `codex exec --ephemeral -s read-only --json` with the default model in
 
 ## Live handoffs
 
-Eleven handoffs between the real Claude Desktop and Codex Desktop apps. Ten went through Assemble's buttons; H10 was imported by a test script that calls the same Codex importer. The user sent each first message, and the replies were checked against the source conversation. Token counts come from the receiving transcript.
+Eleven handoffs between the real Claude Desktop and Codex Desktop apps. Ten went through Contextcrew's buttons; H10 was imported by a test script that calls the same Codex importer. The user sent each first message, and the replies were checked against the source conversation. Token counts come from the receiving transcript.
 
 | | Prompt pasted (H9) | Conversation imported (H10) |
 | --- | ---: | ---: |
@@ -134,7 +134,7 @@ The scripts only read `~/.claude/projects` and `~/.codex/sessions` and print agg
 ```sh
 python3 -I benchmarks/scripts/token_baselines.py        # fixed costs, first request, resume after a pause
 python3 -I benchmarks/scripts/session_sizes.py          # size of long Claude sessions, text vs tool output
-python3 -I benchmarks/scripts/handoff_threads.py        # Codex conversations that came from an Assemble handoff
+python3 -I benchmarks/scripts/handoff_threads.py        # Codex conversations that came from a Contextcrew handoff
 python3 -I benchmarks/scripts/account_switches.py       # Codex conversations continued under another account
 ```
 
